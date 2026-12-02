@@ -1844,6 +1844,15 @@ input:focus{
   </section>
 
 
+  <section id="customerRentalPortal" class="card hidden" aria-label="Aluguéis">
+    <button id="customerRentalToggle" class="btn secondary" type="button" aria-expanded="false" aria-controls="customerRentalContents">Meus aluguéis</button>
+    <div id="customerRentalContents" class="hidden">
+      <h2>Minhas diárias</h2>
+      <div id="customerRentalData" role="status"></div>
+      <button id="customerRentalRefresh" class="btn secondary" type="button">Atualizar diárias</button>
+      <p style="font-size:12px;color:#94a3b8">Os pagamentos das diárias ainda são tratados pelo atendimento. Não há cobrança nova nesta consulta.</p>
+    </div>
+  </section>
   <div id="customerAccountControls" class="hidden" style="text-align:center;margin:12px 0">
     <button class="btn secondary" id="customerLogoutButton" type="button">Sair da minha conta</button>
     <div id="customerAccountMessage" class="hidden" role="status"></div>
@@ -1904,6 +1913,7 @@ let customerToken = '';
 let customerSessionExpiresAt = '';
 let customerRestoreRunning = false;
 const CUSTOMER_LOGIN_KEY = 'andreao_customer_login_v1';
+let rentalPortalGeneration=0, rentalPortalAvailable=false, rentalPortalOpen=false;
 let currentCustomer = null;
 let currentVehicles = [];
 let pendingCharges = [];
@@ -2824,6 +2834,7 @@ function positionWallet(name) {
 function showScreen(name) {
   currentScreenName=name;
   positionWallet(name);
+  renderRentalPortalAccess();
   $('customerAccountControls').classList.toggle('hidden', !customerToken || !currentCustomer || ['identify','invalid','register','waiting','charging'].includes(name));
 
   Object.values(
@@ -5426,6 +5437,7 @@ function saveCustomerLogin(remember) {
 }
 
 function forgetCustomerAccount() {
+  resetRentalPortal();
   stopPolling();
   stopWalletPolling();
   clearCustomerLoginStorage();
@@ -5455,6 +5467,8 @@ async function enterCustomerAccount(body, chooseVehicle = false) {
   currentVehicles = Array.isArray(body.vehicles) ? body.vehicles : [];
   currentPlate = '';
   if (!currentCustomer || currentCpf.length !== 11) throw new Error('Cadastro indisponível.');
+  resetRentalPortal();
+  void loadRentalPortal();
   if (customerIsPrepaid()) await loadWallet(true);
   else { currentWallet = null; renderWallet(); }
   if (body.active_session && resumeActiveSession(body.active_session)) return;
@@ -5505,6 +5519,67 @@ async function returnToAccount() {
   if (!customerToken && !readCustomerLogin()) { showScreen('identify'); return; }
   await restoreCustomerAccount(true);
 }
+
+function renderRentalPortalAccess(){
+  const visible=Boolean(customerToken&&currentCustomer&&rentalPortalAvailable&&!['identify','invalid','register','approval','waiting','charging'].includes(currentScreenName));
+  $('customerRentalPortal').classList.toggle('hidden',!visible);
+  $('customerRentalContents').classList.toggle('hidden',!rentalPortalOpen);
+  $('customerRentalToggle').setAttribute('aria-expanded',String(rentalPortalOpen));
+  $('customerRentalToggle').textContent=rentalPortalOpen?'Fechar meus aluguéis':'Meus aluguéis';
+}
+function resetRentalPortal(){
+  rentalPortalGeneration++;
+  rentalPortalAvailable=false;
+  rentalPortalOpen=false;
+  $('customerRentalData').replaceChildren();
+  renderRentalPortalAccess();
+}
+function renderRentalContracts(contracts){
+  const target=$('customerRentalData');
+  target.replaceChildren();
+  const add=(parent,tag,label)=>{const el=document.createElement(tag);el.textContent=label;parent.append(el);return el;};
+  for(const contract of contracts){
+    const section=document.createElement('div');
+    section.style.cssText='padding:12px 0;border-bottom:1px solid rgba(255,255,255,.15)';
+    add(section,'h3',[contract.car||'Veículo',contract.plate].filter(Boolean).join(' • '));
+    add(section,'p','Diária contratada: '+money(contract.daily_value));
+    add(section,'p','Hoje: '+money(contract.today_cents/100));
+    add(section,'p','Vencidas: '+money(contract.overdue_cents/100));
+    add(section,'strong','Total em aberto: '+money(contract.total_cents/100));
+    if(contract.days?.length){
+      const details=document.createElement('details');
+      add(details,'summary','Ver '+contract.days.length+' diária(s) em aberto');
+      for(const d of contract.days){
+        add(details,'p',d.day.split('-').reverse().join('/')+' — '+money(d.balance_cents/100)+(d.review?' • Em conferência':''));
+      }
+      section.append(details);
+    }else add(section,'p','Nenhuma diária em aberto.');
+    target.append(section);
+  }
+}
+async function loadRentalPortal(){
+  const token=customerToken, generation=++rentalPortalGeneration;
+  if(!token)return;
+  const refresh=$('customerRentalRefresh');
+  refresh.disabled=true;
+  $('customerRentalData').textContent='Consultando suas diárias...';
+  try{
+    const {response,body}=await api('/api/public/customers/rentals',{headers:{authorization:'Bearer '+token},cache:'no-store'});
+    if(generation!==rentalPortalGeneration||token!==customerToken)return;
+    if(!response.ok||!body.success)throw new Error('Consulta indisponível.');
+    const contracts=Array.isArray(body.contracts)?body.contracts:[];
+    rentalPortalAvailable=contracts.length>0;
+    if(!rentalPortalAvailable)rentalPortalOpen=false;
+    renderRentalContracts(contracts);
+  }catch(err){
+    if(generation!==rentalPortalGeneration||token!==customerToken)return;
+    if(rentalPortalAvailable) $('customerRentalData').textContent='Não foi possível atualizar as diárias. Tente novamente.';
+  }finally{
+    if(generation===rentalPortalGeneration){refresh.disabled=false;renderRentalPortalAccess();}
+  }
+}
+$('customerRentalToggle').addEventListener('click',()=>{rentalPortalOpen=!rentalPortalOpen;renderRentalPortalAccess();if(rentalPortalOpen)void loadRentalPortal();});
+$('customerRentalRefresh').addEventListener('click',()=>void loadRentalPortal());
 
 $('retryCustomerSession').addEventListener('click', () => void restoreCustomerAccount());
 $('customerLogoutButton').addEventListener('click', async () => {
