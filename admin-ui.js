@@ -5,7 +5,7 @@
     ocpp:{title:'Carregadores',group:'OPERAÇÃO',description:'Acompanhe as estações e gerencie as recargas em operação.'},
     clients:{title:'Clientes',group:'OPERAÇÃO',description:'Cadastros, veículos, carteiras e histórico de recargas.'},
     charges:{title:'Cargas manuais',group:'OPERAÇÃO',description:'Organize os lançamentos e os recebimentos das cargas manuais.'},
-    messages:{title:'Mensagens',group:'OPERAÇÃO',description:'Consulte os envios do WhatsApp e as confirmações de entrega.'},
+    messages:{title:'WhatsApp / Atendimento',group:'OPERAÇÃO',description:'Converse com seus clientes e acompanhe as pendências.'},
     receivable:{title:'A receber',group:'FINANCEIRO',description:'Veja as pendências e registre os pagamentos recebidos.'},
     expenses:{title:'Despesas',group:'FINANCEIRO',description:'Acompanhe os custos e mantenha as saídas organizadas.'},
     reports:{title:'Relatórios',group:'FINANCEIRO',description:'Consulte os resultados por período, setor e carregador.'},
@@ -102,3 +102,4 @@
   global.addEventListener('resize',()=>{if(global.innerWidth>780)sidebar?.classList.remove('open');});
   global.AndreaoAdmin={icon,operationalPoints,stationState,enhance,refresh,views};
 })(window);
+

@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import {readFileSync} from 'node:fs';
+const script=readFileSync(new URL('../admin-inbox.js',import.meta.url),'utf8'),panel=readFileSync(new URL('../painel.html',import.meta.url),'utf8');
+test('inbox and all panel inline scripts compile',()=>{new vm.Script(script);for(const m of panel.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())new vm.Script(m[1]);});
+test('message bodies and names escape HTML instead of interpreting customer markup',()=>{const ctx={};vm.runInNewContext(script,ctx);assert.equal(ctx.AndreaoInbox.escape('<img src=x onerror="alert(1)">'), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');});
+test('conversation controls retain the existing delivery dashboard and load the new assets',()=>{for(const id of ['inboxText','inboxSend','inboxMessages','inboxContacts','inboxDebts','whatsappHistory','whatsappSummary'])assert.equal((panel.match(new RegExp('id="'+id+'"','g'))||[]).length,1);assert.match(panel,/admin-inbox.js/);assert.match(panel,/admin-inbox.css/);});
