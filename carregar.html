@@ -5548,11 +5548,35 @@ function renderRentalContracts(contracts){
     add(section,'strong','Total em aberto: '+money(contract.total_cents/100));
     if(contract.days?.length){
       const details=document.createElement('details');
-      add(details,'summary','Ver '+contract.days.length+' diária(s) em aberto');
+      add(details,'summary','Selecionar '+contract.days.length+' diária(s) em aberto');
+      const all=document.createElement('button');all.type='button';all.className='btn secondary';all.textContent='Selecionar todas';details.append(all);
+      const checks=[];
+      const selectedTotal=add(details,'p','Total selecionado: '+money(0));
+      const previewButton=document.createElement('button');previewButton.type='button';previewButton.className='btn';previewButton.textContent='Conferir valor';previewButton.disabled=true;
+      const feedback=add(details,'p','');feedback.setAttribute('role','status');
+      const update=()=>{const chosen=checks.filter(x=>x.input.checked);selectedTotal.textContent='Total selecionado: '+money(chosen.reduce((s,x)=>s+x.cents,0)/100);previewButton.disabled=!chosen.length;feedback.textContent='';};
       for(const d of contract.days){
-        add(details,'p',d.day.split('-').reverse().join('/')+' — '+money(d.balance_cents/100)+(d.review?' • Em conferência':''));
+        const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:8px;padding:10px 0';
+        const input=document.createElement('input');input.type='checkbox';input.style.width='auto';input.disabled=Boolean(d.review);input.value=d.day;
+        label.append(input,document.createTextNode(d.day.split('-').reverse().join('/')+' — '+money(d.balance_cents/100)+(d.review?' • Em conferência':'')));
+        details.append(label);checks.push({input,cents:d.balance_cents});input.addEventListener('change',update);
       }
-      section.append(details);
+      all.onclick=()=>{const eligible=checks.filter(x=>!x.input.disabled);const select=eligible.some(x=>!x.input.checked);for(const x of eligible)x.input.checked=select;update();};
+      previewButton.onclick=async()=>{
+        const token=customerToken,generation=rentalPortalGeneration;
+        const dates=checks.filter(x=>x.input.checked).map(x=>x.input.value);
+        if(!dates.length||!contract.contract_ref)return;
+        previewButton.disabled=true;all.disabled=true;for(const x of checks)x.input.disabled=true;
+        feedback.textContent='Conferindo as diárias no sistema...';
+        try{
+          const {response,body}=await api('/api/public/customers/rentals/preview',{method:'POST',headers:{authorization:'Bearer '+token},body:JSON.stringify({contract_ref:contract.contract_ref,mode:'selected',dates})});
+          if(token!==customerToken||generation!==rentalPortalGeneration||!feedback.isConnected)return;
+          if(!response.ok||!body.success)throw new Error(body.message||'Não foi possível conferir as diárias.');
+          feedback.textContent='Valor confirmado: '+money(body.total_cents/100)+(body.review_required?' • Recebimento em conferência.':body.existing_checkout?' • Já existe cobrança para uma ou mais datas.':' • A emissão de Pix ainda não está disponível.');
+        }catch(err){if(token===customerToken&&generation===rentalPortalGeneration&&feedback.isConnected)feedback.textContent=err.message||'Tente novamente.';}
+        finally{if(feedback.isConnected){all.disabled=false;for(let i=0;i<checks.length;i++)checks[i].input.disabled=Boolean(contract.days[i].review);previewButton.disabled=!checks.some(x=>x.input.checked);}}
+      };
+      details.append(previewButton,feedback);section.append(details);
     }else add(section,'p','Nenhuma diária em aberto.');
     target.append(section);
   }
