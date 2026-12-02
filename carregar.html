@@ -783,6 +783,11 @@ input:focus{
   ></div>
 
 
+  <label style="display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13px">
+    <input type="checkbox" id="rememberCustomer" checked style="width:auto;flex-shrink:0">
+    Manter conectado por 30 dias neste aparelho (desmarque se for compartilhado).
+  </label>
+  <button class="btn secondary hidden" id="retryCustomerSession" type="button">Tentar recuperar minha conta</button>
   <button
     class="btn"
     id="identifyButton"
@@ -853,7 +858,7 @@ input:focus{
   <button
     class="btn secondary"
     type="button"
-    onclick="showScreen('identify')"
+    onclick="returnToAccount()"
   >
     Voltar
   </button>
@@ -1449,7 +1454,7 @@ input:focus{
     <button
       class="btn secondary"
       type="button"
-      onclick="showScreen('identify')"
+      onclick="returnToAccount()"
     >
       Voltar
     </button>
@@ -1829,7 +1834,7 @@ input:focus{
       <button
         class="btn secondary"
         type="button"
-        onclick="showScreen('identify')"
+        onclick="returnToAccount()"
       >
         Voltar
       </button>
@@ -1839,6 +1844,10 @@ input:focus{
   </section>
 
 
+  <div id="customerAccountControls" class="hidden" style="text-align:center;margin:12px 0">
+    <button class="btn secondary" id="customerLogoutButton" type="button">Sair da minha conta</button>
+    <div id="customerAccountMessage" class="hidden" role="status"></div>
+  </div>
   <div class="footer">
     Andreão ELETROPOSTO • Recarga elétrica
   </div>
@@ -1892,6 +1901,9 @@ const connectorId =
 let currentCpf = '';
 let currentPlate = '';
 let customerToken = '';
+let customerSessionExpiresAt = '';
+let customerRestoreRunning = false;
+const CUSTOMER_LOGIN_KEY = 'andreao_customer_login_v1';
 let currentCustomer = null;
 let currentVehicles = [];
 let pendingCharges = [];
@@ -2812,6 +2824,7 @@ function positionWallet(name) {
 function showScreen(name) {
   currentScreenName=name;
   positionWallet(name);
+  $('customerAccountControls').classList.toggle('hidden', !customerToken || !currentCustomer || ['identify','invalid','register','waiting','charging'].includes(name));
 
   Object.values(
     screens
@@ -3038,9 +3051,7 @@ if (cancelStartButton) {
           lastSessionData =
             null;
 
-          showScreen(
-            'identify'
-          );
+          void returnToAccount();
 
           return;
         }
@@ -3097,9 +3108,7 @@ if (cancelStartButton) {
             null;
 
 
-          showScreen(
-            'identify'
-          );
+          void returnToAccount();
 
 
         } catch (err) {
@@ -3872,70 +3881,15 @@ $('identifyForm')
         }
 
 
-        customerToken =
-          String(
-            body.token ||
-            ''
-          );
+        customerToken = String(body.token || '');
+        customerSessionExpiresAt = String(body.expires_at || '');
+        if (!customerToken) throw new Error('Sessão inválida.');
+        clearActiveAuthorization();
+        saveCustomerLogin($('rememberCustomer').checked);
+        $('pin').value = '';
+        $('retryCustomerSession').classList.add('hidden');
+        await enterCustomerAccount(body);
 
-        currentCustomer =
-          body.customer ||
-          null;
-
-        currentVehicles =
-          Array.isArray(
-            body.vehicles
-          )
-            ? body.vehicles
-            : [];
-
-        currentCustomer =
-  body.customer ||
-  null;
-
-currentVehicles =
-  Array.isArray(
-    body.vehicles
-  )
-    ? body.vehicles
-    : [];
-
-
-/*
- * Se for cliente pré-pago,
- * já consulta o saldo.
- *
- * Uma eventual falha de carteira
- * NÃO interrompe o login nesta fase.
- */
-if (
-  customerIsPrepaid()
-) {
-
-  await loadWallet(
-    true
-  );
-
-} else {
-
-  currentWallet =
-    null;
-}
-
-
-        if (
-          body.active_session &&
-          resumeActiveSession(
-            body.active_session
-          )
-        ) {
-          return;
-        }
-
-
-        if (!(await loadPendingCharges())) return;
-        if (pendingCharges.length) return;
-        await continueAfterPending();
 
       } catch (err) {
 
@@ -5299,9 +5253,7 @@ if (newChargeButton) {
       lastSessionData =
         null;
 
-      showScreen(
-        'identify'
-      );
+      void returnToAccount();
     }
   );
 }
@@ -5312,7 +5264,7 @@ if (newChargeButton) {
 // INICIALIZAÇÃO
 // ============================================================
 
-async function bootstrap() {
+async function bootstrapLegacy() {
 
   if (
     !chargePoint ||
@@ -5374,10 +5326,15 @@ if (savedAuthorization) {
       !body?.success
     ) {
 
-      clearActiveAuthorization();
-
-      authorizationId =
-        null;
+      if (response.status === 404 || response.status === 400) {
+        clearActiveAuthorization();
+        authorizationId = null;
+      } else {
+        showScreen('identify');
+        setMessage($('identifyMessage'),'warning','Não foi possível recuperar sua recarga agora. Tente novamente.');
+        $('retryCustomerSession').classList.remove('hidden');
+        return;
+      }
 
     } else {
 
@@ -5426,15 +5383,11 @@ if (savedAuthorization) {
 
   } catch (err) {
 
-    console.error(
-      'ERRO AO RECUPERAR AUTORIZAÇÃO:',
-      err
-    );
-
-    clearActiveAuthorization();
-
-    authorizationId =
-      null;
+    console.error('ERRO AO RECUPERAR AUTORIZAÇÃO:', err);
+    showScreen('identify');
+    setMessage($('identifyMessage'),'warning','Conexão indisponível. Sua recarga não foi apagada. Tente recuperar novamente.');
+    $('retryCustomerSession').classList.remove('hidden');
+    return;
   }
 }
 
@@ -5444,6 +5397,135 @@ if (savedAuthorization) {
   );
 }
 
+
+function readCustomerLogin() {
+  for (const storageName of ['sessionStorage','localStorage']) {
+    try {
+      const storage = window[storageName];
+      const value = JSON.parse(storage.getItem(CUSTOMER_LOGIN_KEY) || 'null');
+      if (value && typeof value.token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value.token) && Date.parse(value.expires_at) > Date.now()) return value;
+      storage.removeItem(CUSTOMER_LOGIN_KEY);
+    } catch {}
+  }
+  return null;
+}
+
+function clearCustomerLoginStorage() {
+  for (const storageName of ['sessionStorage','localStorage']) {
+    try { window[storageName].removeItem(CUSTOMER_LOGIN_KEY); } catch {}
+  }
+}
+
+function saveCustomerLogin(remember) {
+  clearCustomerLoginStorage();
+  try {
+    window[remember ? 'localStorage' : 'sessionStorage'].setItem(CUSTOMER_LOGIN_KEY, JSON.stringify({
+      token:customerToken, expires_at:customerSessionExpiresAt
+    }));
+  } catch {}
+}
+
+function forgetCustomerAccount() {
+  stopPolling();
+  stopWalletPolling();
+  clearCustomerLoginStorage();
+  clearActiveAuthorization();
+  customerToken = '';
+  customerSessionExpiresAt = '';
+  currentCustomer = null;
+  currentCpf = '';
+  currentPlate = '';
+  currentVehicles = [];
+  pendingCharges = [];
+  pendingBatches = [];
+  currentWallet = null;
+  currentWalletTopupId = null;
+  authorizationId = null;
+  lastSessionData = null;
+  $('cpf').value = '';
+  $('pin').value = '';
+  renderWallet();
+  $('retryCustomerSession').classList.add('hidden');
+  showScreen('identify');
+}
+
+async function enterCustomerAccount(body, chooseVehicle = false) {
+  currentCustomer = body.customer || null;
+  currentCpf = normalizeCpf(currentCustomer?.cpf || '');
+  currentVehicles = Array.isArray(body.vehicles) ? body.vehicles : [];
+  currentPlate = '';
+  if (!currentCustomer || currentCpf.length !== 11) throw new Error('Cadastro indisponível.');
+  if (customerIsPrepaid()) await loadWallet(true);
+  else { currentWallet = null; renderWallet(); }
+  if (body.active_session && resumeActiveSession(body.active_session)) return;
+  clearActiveAuthorization();
+  authorizationId = null;
+  lastSessionData = null;
+  if (!(await loadPendingCharges()) || pendingCharges.length) return;
+  if (chooseVehicle) renderVehicleSelection();
+  else await continueAfterPending();
+}
+
+async function restoreCustomerAccount(chooseVehicle = false) {
+  if (customerRestoreRunning) return;
+  const stored = customerToken ? {token:customerToken,expires_at:customerSessionExpiresAt} : readCustomerLogin();
+  if (!stored) return bootstrapLegacy();
+  customerRestoreRunning = true;
+  customerToken = stored.token;
+  customerSessionExpiresAt = stored.expires_at;
+  const loginButton = $('identifyButton');
+  const retryButton = $('retryCustomerSession');
+  loginButton.disabled = true;
+  retryButton.disabled = true;
+  try {
+    const savedAuthorization = getActiveAuthorization();
+    const path = '/api/public/customers/session' + (savedAuthorization ? '?authorization_id=' + encodeURIComponent(savedAuthorization) : '');
+    const {response,body} = await api(path,{headers:{authorization:'Bearer ' + customerToken},cache:'no-store'});
+    if (response.status === 401 || response.status === 403) {
+      forgetCustomerAccount();
+      setMessage($('identifyMessage'),'warning',body.message || 'Entre novamente na sua conta.');
+      return;
+    }
+    if (!response.ok || !body.success) throw new Error(body.message || 'Não foi possível recuperar sua conta.');
+    customerSessionExpiresAt = String(body.expires_at || stored.expires_at);
+    retryButton.classList.add('hidden');
+    await enterCustomerAccount(body,chooseVehicle);
+  } catch (err) {
+    showScreen('identify');
+    setMessage($('identifyMessage'),'warning','Não foi possível recuperar sua conta agora. Tente novamente; sua sessão não foi apagada.');
+    retryButton.classList.remove('hidden');
+  } finally {
+    customerRestoreRunning = false;
+    loginButton.disabled = false;
+    retryButton.disabled = false;
+  }
+}
+
+async function returnToAccount() {
+  if (!customerToken && !readCustomerLogin()) { showScreen('identify'); return; }
+  await restoreCustomerAccount(true);
+}
+
+$('retryCustomerSession').addEventListener('click', () => void restoreCustomerAccount());
+$('customerLogoutButton').addEventListener('click', async () => {
+  if (['charging','waiting'].includes(currentScreenName)) return;
+  const button = $('customerLogoutButton');
+  button.disabled = true;
+  try {
+    const {response,body} = await api('/api/public/customers/logout',{method:'POST',headers:{authorization:'Bearer ' + customerToken}});
+    if (!response.ok || !body.success) throw new Error(body.message || 'Não foi possível sair.');
+    forgetCustomerAccount();
+  } catch (err) {
+    setMessage($('customerAccountMessage'),'error',err.message || 'Tente novamente.');
+  } finally { button.disabled = false; }
+});
+
+async function bootstrap() {
+  if (!chargePoint || !Number.isInteger(connectorId) || connectorId <= 0) return bootstrapLegacy();
+  if (!readCustomerLogin()) return bootstrapLegacy();
+  await loadConnector();
+  await restoreCustomerAccount();
+}
 
 bootstrap();
 </script>
