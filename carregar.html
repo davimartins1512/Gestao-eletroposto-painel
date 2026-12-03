@@ -1968,7 +1968,7 @@ let pendingBatches = [];
 let authorizationId = null;
 let pollTimer = null;
 let sessionRefreshRunning = false;
-let startRequestRunning=false,stopRequestRunning=false;
+let startRequestRunning=false,stopRequestRunning=false,stopRequestedAt=0;
 let sessionPollGeneration = 0;
 let lastSessionData = null;
 
@@ -4328,7 +4328,7 @@ $('startButton')
 
 
 async function stopCharging() {
-  if(stopRequestRunning)return;
+  if(stopRequestRunning||(stopRequestedAt&&Date.now()-stopRequestedAt<30000))return;
   if (!authorizationId) {
     return;
   }
@@ -4344,6 +4344,7 @@ async function stopCharging() {
   }
 
   stopRequestRunning=true;
+  stopRequestedAt=Date.now();
   setButtonLoading(
     $('stopChargeButton'),
     true,
@@ -4388,9 +4389,9 @@ async function stopCharging() {
      * Continuamos consultando a sessão
      * até o carregador enviar StopTransaction.
      */
-    $('stopChargeButton')
-      .textContent =
-        'Aguardando carregador...';
+    stopRequestedAt=Date.now();
+    $('stopChargeButton').disabled=true;
+    $('stopChargeButton').textContent='Aguardando carregador...';
 
 
   } catch (err) {
@@ -4398,12 +4399,8 @@ async function stopCharging() {
     setMessage($('liveConnectionMessage'),'warning','Não foi possível confirmar o encerramento. Acompanhe a recarga antes de tentar novamente.');
     await refreshSession();
 
-    setButtonLoading(
-      $('stopChargeButton'),
-      false,
-      '■ Encerrar recarga',
-      'Finalizando...'
-    );
+    $('stopChargeButton').disabled=true;
+    $('stopChargeButton').textContent='Verificando encerramento...';
   } finally {stopRequestRunning=false;}
 }
 
@@ -4475,6 +4472,7 @@ async function startCharging() {
 // RESETAR BOTÃO DE PARADA PARA A NOVA RECARGA
 // ============================================================
 
+stopRequestedAt=0;
 const stopButton =
   $('stopChargeButton');
 
@@ -4825,11 +4823,9 @@ const stopButton =
 
 if (stopButton) {
 
-  stopButton.disabled =
-    false;
-
-  stopButton.textContent =
-    '■ Encerrar recarga';
+  const awaitingStop=stopRequestRunning||Boolean(stopRequestedAt&&Date.now()-stopRequestedAt<30000);
+  stopButton.disabled=awaitingStop;
+  stopButton.textContent=awaitingStop?'Aguardando carregador...':'■ Encerrar recarga';
 
   stopButton.classList
     .remove(
