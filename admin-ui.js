@@ -7,6 +7,7 @@
     charges:{title:'Cargas manuais',group:'OPERAÇÃO',description:'Organize os lançamentos e os recebimentos das cargas manuais.'},
     messages:{title:'WhatsApp / Atendimento',group:'OPERAÇÃO',description:'Converse com seus clientes e acompanhe as pendências.'},
     receivable:{title:'A receber',group:'FINANCEIRO',description:'Veja as pendências e registre os pagamentos recebidos.'},
+    mpFinance:{title:'Pagamentos digitais',group:'FINANCEIRO',description:'Acompanhe ordens Mercado Pago, valores e situações de conciliação.'},
     expenses:{title:'Despesas',group:'FINANCEIRO',description:'Acompanhe os custos e mantenha as saídas organizadas.'},
     reports:{title:'Relatórios',group:'FINANCEIRO',description:'Consulte os resultados por período, setor e carregador.'},
     drivers:{title:'Motoristas',group:'LOCAÇÃO',description:'Gerencie motoristas, veículos e contratos de locação.'},
