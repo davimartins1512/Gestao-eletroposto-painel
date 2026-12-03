@@ -936,13 +936,6 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
 
   <div id="vehicleList"></div>
 
-  <button
-  class="btn"
-  id="startButton"
-  type="button"
->
-  ⚡ Iniciar recarga
-</button>
 
   <button
     class="btn secondary"
@@ -1189,7 +1182,7 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
     <button class="btn payment" type="button" onclick="payPendingCharges(false)">Pagar selecionadas</button>
     <button class="btn secondary" type="button" onclick="payPendingCharges(true)">Pagar todas as pendências</button>
     <button class="btn secondary" type="button" onclick="loadPendingCharges()">↻ Atualizar pagamentos</button>
-    <button class="btn secondary" type="button" onclick="continueAfterPending()">Continuar para recarga</button>
+    <button class="btn secondary" id="pendingContinueButton" type="button" onclick="continueAfterPending()">Continuar para recarga</button>
     <button class="btn secondary" type="button" onclick="returnToAccount()">Minha conta</button>
   </section>
 
@@ -1943,7 +1936,7 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
       <h2>Minhas diárias</h2>
       <div id="customerRentalData" role="status"></div>
       <button id="customerRentalRefresh" class="btn secondary" type="button">Atualizar diárias</button>
-      <p style="font-size:12px;color:#94a3b8">Os pagamentos das diárias ainda são tratados pelo atendimento. Não há cobrança nova nesta consulta.</p>
+      <p style="font-size:12px;color:#94a3b8">Confira as diárias e as opções de pagamento disponíveis para o seu contrato.</p>
     </div>
   </section>
   <section id="sharedCheckoutOpenList" class="card" hidden aria-label="Pagamentos em andamento"></section>
@@ -2385,11 +2378,7 @@ function renderWallet() {
     );
 
 
-  $('walletBalance')
-    .textContent =
-      money(
-        availableBalance
-      );
+  $('walletBalance').textContent=currentWallet?money(availableBalance):'—';
 
  const startButton =
   $('startButton');
@@ -2988,7 +2977,7 @@ function renderWalletHistory(rows){
  const target=$('accountWalletHistory');target.replaceChildren();
  if(!Array.isArray(rows)||!rows.length){target.textContent='Nenhum lançamento recente.';return;}
  for(const item of rows.slice(0,30)){
- const line=document.createElement('div');line.className='recordRow';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=item.note||'Movimentação de saldo';const date=document.createElement('small');date.textContent=item.created_at?new Date(item.created_at).toLocaleString('pt-BR'):'—';info.append(title,date);const val=document.createElement('strong');val.className='recordAmount';val.textContent=Number.isFinite(Number(item.amount))?money(item.amount):'—';line.append(info,val);target.append(line);
+ const line=document.createElement('div');line.className='recordRow';const info=document.createElement('div');const title=document.createElement('strong');title.textContent=item.note||'Movimentação de saldo';const date=document.createElement('small');date.textContent=item.created_at?new Date(item.created_at).toLocaleString('pt-BR'):'—';info.append(title,date);const val=document.createElement('strong');val.className='recordAmount';const before=Number(item.balance_before),after=Number(item.balance_after);const delta=item.balance_before!=null&&item.balance_after!=null&&Number.isFinite(before)&&Number.isFinite(after)?Math.round((after-before)*100)/100:null;val.textContent=delta===null?'—':(delta>0?'+ ':'')+money(delta);line.append(info,val);target.append(line);
  }
 }
 let lastLiveWalletRefresh=0;
@@ -3013,6 +3002,7 @@ function showScreen(name) {
   $('loginChargerContext').classList.toggle('hidden',!hasConnector());
   $('loginTariff').classList.toggle('hidden',!hasConnector());
   positionWallet(name);
+  $('pendingContinueButton').hidden=accountOnly||!hasConnector();
   renderRentalPortalAccess();
   $('customerAccountControls').classList.toggle('hidden', !customerToken || !currentCustomer || ['identify','invalid','register','waiting','charging'].includes(name));
 
