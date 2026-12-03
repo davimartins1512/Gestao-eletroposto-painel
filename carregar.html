@@ -665,7 +665,7 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
 .viewTitle{margin:0 0 20px}.viewTitle h2{font-size:24px;margin:0;letter-spacing:-.025em}.viewAmount{font-size:30px;letter-spacing:-.04em}.accountLink{display:block;text-decoration:none;text-align:center}.smallRefresh{display:flex;gap:8px;align-items:center;justify-content:center;width:auto;margin:0 0 12px;font-size:12px;padding:8px 12px}
 .recordList{font-size:13px;color:var(--muted);line-height:1.6}.recordRow{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:14px 0;min-width:0}.recordRow:last-child{border-bottom:0}.recordRow strong,.recordRow small{display:block}.recordRow strong{font-size:13px;color:var(--text);font-weight:650;overflow-wrap:anywhere}.recordRow small{font-size:11px;color:var(--muted);margin-top:3px}.recordResult{text-align:right;flex:none}.recordStatus{border-radius:5px;padding:2px 6px;background:#eef2ef}.recordStatus.isPaid{color:#17683d;background:#e8f5eb}.recordStatus.isPending{color:#8a510a;background:#fff0d8}
 #accountRentalSlot #customerRentalPortal{padding:20px;border-radius:15px;box-shadow:none;margin:0}#customerRentalData h3{font-size:17px;margin:0 0 10px}#customerRentalData p{font-size:13px;color:var(--muted);line-height:1.5}#customerRentalData label,#pendingChargesList label{color:var(--text);font-size:13px;text-transform:none;letter-spacing:0;font-weight:500;border-color:var(--line)!important}
-#customerRentalContents>p{color:var(--muted)!important}details{border-bottom:1px solid var(--line);padding:12px 0}details:last-child{border:0}summary{cursor:pointer;font-size:14px;font-weight:700;color:#245e3b}
+.rentalSummary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0 18px}.rentalSummary>div{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0;background:#f8faf8}.rentalSummary>div:first-child{grid-column:1/-1;background:#123e2b;color:white;border-color:#123e2b}.rentalSummary small,.rentalSummary strong{display:block}.rentalSummary small{font-size:12px;margin-bottom:6px}.rentalSummary strong{font-size:clamp(17px,4.5vw,25px);overflow-wrap:anywhere}.rentalContract{border:1px solid var(--line);border-radius:13px;margin:12px 0;padding:14px;min-width:0}.rentalContractHeader{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}.rentalContractHeader h3{overflow-wrap:anywhere}.rentalStatus{font-size:11px;background:#edf4ed;color:#245e3b;border-radius:5px;padding:4px 8px;font-weight:700}.rentalStatus.inactive{background:#f0f1f0;color:#53675b}.rentalDayList{max-height:440px;overflow-y:auto;overscroll-behavior:contain;margin:10px 0}.rentalDay{border-bottom:1px solid var(--line);padding:4px 0}.rentalDay label{margin:0;cursor:pointer}.rentalDay small{display:block;color:var(--muted);font-size:11px}.rentalDay label>span{flex:1;min-width:0}.rentalDay label>strong{margin-left:auto;white-space:nowrap}.rentalDay .btn{font-size:12px;margin:2px 0 8px}.rentalSelection{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.rentalSelection p{margin:8px 0}.rentalMeta{margin:4px 0 12px}.rentalFeedback{min-height:1em}#customerRentalContents>p{color:var(--muted)!important}details{border-bottom:1px solid var(--line);padding:12px 0}details:last-child{border:0}summary{cursor:pointer;font-size:14px;font-weight:700;color:#245e3b}
 #walletBox{background:#123e2b!important;color:#fff;border-color:#123e2b!important;padding:20px!important}#walletBox input{color:white!important}#walletBox label,#walletBox [style*="#94a3b8"]{color:#d0e3d6!important}#walletBox .msg{color:#172b21!important}#walletBox #walletTopupButton{background:#a8edba!important;color:#123e2b!important}
 #sharedCheckoutDialog{background:#fff!important;color:var(--text)!important;border-color:var(--line)!important;border-radius:16px!important}#sharedCheckoutDialog textarea{color:#172b21;background:#f5f8f5;border:1px solid #cbd8cf;padding:10px;border-radius:8px}
 #customerLogoutButton{width:auto;margin-top:4px;padding:10px 22px}#customerAccountControls{color:var(--muted)}#sharedCheckoutOpenList{margin-top:16px}
@@ -798,7 +798,7 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
             <button type="button" class="tileAction" data-account-view="charges">Ver recargas <span aria-hidden="true">→</span></button>
           </div>
           <div class="accountTile" id="overviewRentalTile" hidden>
-            <span class="tileLabel">Aluguéis em aberto</span><strong id="overviewRentalAmount">—</strong><span class="tileDetail">Diárias do seu contrato</span>
+            <span class="tileLabel">Aluguéis em aberto</span><strong id="overviewRentalAmount">—</strong><span class="tileDetail" id="overviewRentalDetail">Diárias do seu contrato</span>
             <button type="button" class="tileAction" data-account-view="rental">Ver diárias <span aria-hidden="true">→</span></button>
           </div>
         </div>
@@ -808,6 +808,7 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
           <button class="quickAction" id="accountRental" data-account-view="rental" type="button" hidden><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 11 2-6h10l2 6M5 17v2m14-2v2"/><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M7 14h1m8 0h1"/></svg><span><strong>Meus aluguéis</strong><small>Consulte e pague diárias</small></span></button>
           <button class="quickAction" data-account-view="support" type="button"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4m.1 3h.01"/></svg><span><strong>Preciso de ajuda</strong><small>Orientações para usar o posto</small></span></button>
         </div></div>
+        <div id="rentalDiscoveryStatus" class="hidden" role="status"></div>
       </div>
       <section class="accountView" id="accountView-wallet" hidden><div class="viewTitle"><h2>Carteira</h2><p>Consulte o saldo e adicione créditos para suas recargas.</p></div><div id="accountWalletSlot"></div><div class="accountSection"><h2>Extrato recente</h2><div id="accountWalletHistory" aria-live="polite" class="recordList">Consultando extrato…</div></div></section>
       <section class="accountView" id="accountView-charges" hidden><div class="viewTitle"><h2>Minhas recargas</h2><p>Consulte suas pendências ou inicie uma nova recarga.</p></div><div class="accountSection"><h2>Pagamentos pendentes</h2><strong id="chargesViewTotal" class="viewAmount">—</strong><p id="chargesViewCount">Consultando pendências…</p><div id="accountPendingSlot"></div><a class="btn secondary accountLink" href="index.html">Escolher carregador</a></div></section>
@@ -1974,9 +1975,9 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
   <section id="customerRentalPortal" class="card hidden" aria-label="Aluguéis">
     <button id="customerRentalToggle" class="btn secondary" type="button" aria-expanded="false" aria-controls="customerRentalContents">Meus aluguéis</button>
     <div id="customerRentalContents" class="hidden">
-      <h2>Minhas diárias</h2>
-      <div id="customerRentalData" role="status"></div>
-      <button id="customerRentalRefresh" class="btn secondary" type="button">Atualizar diárias</button>
+      <div class="rentalContractHeader"><h2>Minhas diárias</h2><button id="customerRentalRefresh" class="btn secondary smallRefresh" type="button">Atualizar</button></div>
+      <div id="rentalLoadStatus" role="status" class="hidden"></div>
+      <div id="customerRentalData"></div>
       <p style="font-size:12px;color:#94a3b8">Confira as diárias e as opções de pagamento disponíveis para o seu contrato.</p>
     </div>
   </section>
@@ -2071,6 +2072,7 @@ let customerSessionExpiresAt = '';
 let customerRestoreRunning = false;
 const CUSTOMER_LOGIN_KEY = 'andreao_customer_login_v1';
 let rentalPortalGeneration=0, rentalPortalAvailable=false, rentalPortalOpen=false;
+let rentalRead=null,rentalLoadedAt=0,rentalContractCount=0;
 let currentCustomer = null;
 let currentVehicles = [];
 let pendingCharges = [];
@@ -3011,6 +3013,7 @@ function updateOverview(){
  $('overviewChargeCount').textContent=$('chargesViewCount').textContent=detail;
  $('overviewRentalTile').hidden=!rentalPortalAvailable;
  $('overviewRentalAmount').textContent=rentalSummaryTotal===null?'—':money(rentalSummaryTotal/100);
+ $('overviewRentalDetail').textContent=rentalContractCount?rentalContractCount+' contrato(s) vinculado(s)':'Diárias do seu contrato';
  document.querySelector('.accountNavButton[data-account-view="rental"]').hidden=!rentalPortalAvailable;
 }
 function renderWalletHistory(rows){
@@ -5478,6 +5481,8 @@ function renderRentalPortalAccess(){
 }
 function resetRentalPortal(){
   rentalPortalGeneration++;
+  rentalRead=null;rentalLoadedAt=0;rentalContractCount=0;
+  clearMessage($('rentalLoadStatus'));clearMessage($('rentalDiscoveryStatus'));
   rentalPortalAvailable=false;
   rentalSummaryTotal=null;
   rentalPortalOpen=false;
@@ -5488,41 +5493,53 @@ function renderRentalContracts(contracts){
   const target=$('customerRentalData');
   target.replaceChildren();
   const add=(parent,tag,label)=>{const el=document.createElement(tag);el.textContent=label;parent.append(el);return el;};
+  const formatDay=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value.split('-').reverse().join('/'):'—';
+  const amount=cents=>Number.isSafeInteger(Number(cents))&&cents!==null?money(Number(cents)/100):'—';
+  const totals=summarizeRentalContracts(contracts);
+  const summary=add(target,'div','');summary.className='rentalSummary';
+  for(const [label,value] of [['Total em aberto',totals.total],['Diárias de hoje',totals.today],['Diárias vencidas',totals.overdue]]){
+    const tile=add(summary,'div','');add(tile,'small',label);add(tile,'strong',amount(value));
+  }
+  if(!contracts.length){add(target,'p','Nenhum contrato vinculado.');return;}
   for(const contract of contracts){
-    const section=document.createElement('div');
-    section.style.cssText='padding:12px 0;border-bottom:1px solid rgba(255,255,255,.15)';
-    add(section,'h3',[contract.car||'Veículo',contract.plate].filter(Boolean).join(' • '));
+    const section=document.createElement('section');section.className='rentalContract';
+    const header=add(section,'div','');header.className='rentalContractHeader';
+    add(header,'h3',[contract.car||'Veículo',contract.plate].filter(Boolean).join(' • '));
+    const status=add(header,'span',contract.active===false||contract.end_date?'Encerrado / inativo':contract.active===true?'Ativo':'Situação não informada');status.className='rentalStatus'+(contract.active===true&&!contract.end_date?'':' inactive');
+    const meta=add(section,'p','Início: '+formatDay(contract.start_date)+(contract.end_date?' · Término: '+formatDay(contract.end_date):''));meta.className='rentalMeta';
     add(section,'p','Diária contratada: '+money(contract.daily_value));
-    add(section,'p','Hoje: '+money(contract.today_cents/100));
-    add(section,'p','Vencidas: '+money(contract.overdue_cents/100));
-    add(section,'strong','Total em aberto: '+money(contract.total_cents/100));
+    add(section,'p','Hoje: '+amount(contract.today_cents)+' · Vencidas: '+amount(contract.overdue_cents));
+    add(section,'strong','Em aberto neste contrato: '+amount(contract.total_cents));
     if(contract.days?.length){
       const details=document.createElement('details');
-      add(details,'summary','Selecionar '+contract.days.length+' diária(s) em aberto');
-      const all=document.createElement('button');all.type='button';all.className='btn secondary';all.textContent='Selecionar todas';details.append(all);
+      add(details,'summary',contract.days.length+' diária(s) em aberto · ver e selecionar');
+      const all=document.createElement('button');all.type='button';all.className='btn secondary';all.textContent='Selecionar disponíveis';details.append(all);
+      const dayList=add(details,'div','');dayList.className='rentalDayList';
       const checks=[];
       const selectedTotal=add(details,'p','Total selecionado: '+money(0));
       const previewButton=document.createElement('button');previewButton.type='button';previewButton.className='btn';previewButton.textContent='Conferir valor';previewButton.disabled=true;
-      const feedback=add(details,'p','');feedback.setAttribute('role','status');
-      const update=()=>{const chosen=checks.filter(x=>x.input.checked);selectedTotal.textContent='Total selecionado: '+money(chosen.reduce((s,x)=>s+x.cents,0)/100);previewButton.disabled=!chosen.length;feedback.textContent='';};
+      const feedback=document.createElement('p');feedback.className='rentalFeedback';feedback.setAttribute('role','status');
+      const update=()=>{const eligible=checks.filter(x=>!x.input.disabled),chosen=eligible.filter(x=>x.input.checked);selectedTotal.textContent=chosen.length+' selecionada(s) · '+money(chosen.reduce((s,x)=>s+x.cents,0)/100);previewButton.disabled=!chosen.length;all.disabled=!eligible.length;all.textContent=eligible.length&&eligible.every(x=>x.input.checked)?'Limpar seleção':'Selecionar disponíveis';feedback.textContent='';};
       for(const d of contract.days){
+        const row=add(dayList,'div','');row.className='rentalDay';
         const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:8px;padding:10px 0';
         const input=document.createElement('input');input.type='checkbox';input.style.width='auto';input.disabled=Boolean(d.review||d.existing_checkout);input.value=d.day;
-        label.append(input,document.createTextNode(d.day.split('-').reverse().join('/')+' — '+money(d.balance_cents/100)+(d.review?' • Em conferência':d.existing_checkout?' • Cobrança anterior':'')));
-        details.append(label);checks.push({input,cents:d.balance_cents});input.addEventListener('change',update);
+        const copy=document.createElement('span');add(copy,'b',formatDay(d.day));add(copy,'small',d.review?'Em conferência':d.existing_checkout?'Cobrança anterior':'Em aberto');
+        const price=document.createElement('strong');price.textContent=amount(d.balance_cents);label.append(input,copy,price);
+        row.append(label);checks.push({input,cents:Number(d.balance_cents)});input.addEventListener('change',update);
         if(d.legacy_checkout_url){
           try{
             const u=new URL(d.legacy_checkout_url);
             if(u.protocol==='https:'&&u.hostname==='checkout.infinitepay.io'&&!u.port&&!u.username&&!u.password){
-              const link=document.createElement('a');link.className='btn secondary';link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Pagar cobrança anterior (InfinitePay)';details.append(link);
+              const link=document.createElement('a');link.className='btn secondary';link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Pagar cobrança anterior (InfinitePay)';row.append(link);
             }
           }catch{}
-        }else if(d.existing_checkout)add(details,'p','Cobrança anterior em conferência. Procure o atendimento antes de pagar novamente.');
+        }else if(d.existing_checkout)add(row,'p','Cobrança anterior em conferência. Procure o atendimento antes de pagar novamente.');
       }
       all.onclick=()=>{const eligible=checks.filter(x=>!x.input.disabled);const select=eligible.some(x=>!x.input.checked);for(const x of eligible)x.input.checked=select;update();};
       previewButton.onclick=async()=>{
         const token=customerToken,generation=rentalPortalGeneration;
-        const dates=checks.filter(x=>x.input.checked).map(x=>x.input.value);
+        const dates=checks.filter(x=>x.input.checked&&!x.input.disabled).map(x=>x.input.value);
         if(!dates.length||!contract.contract_ref)return;
         previewButton.disabled=true;all.disabled=true;for(const x of checks)x.input.disabled=true;
         feedback.textContent='Conferindo as diárias no sistema...';
@@ -5537,36 +5554,56 @@ function renderRentalContracts(contracts){
         }catch(err){if(token===customerToken&&generation===rentalPortalGeneration&&feedback.isConnected)feedback.textContent=err.message||'Tente novamente.';}
         finally{if(feedback.isConnected){all.disabled=false;for(let i=0;i<checks.length;i++)checks[i].input.disabled=Boolean(contract.days[i].review||contract.days[i].existing_checkout);previewButton.disabled=!checks.some(x=>x.input.checked);}}
       };
-      details.append(previewButton,feedback);section.append(details);
+      const selection=add(details,'div','');selection.className='rentalSelection';selection.append(selectedTotal,previewButton,feedback);update();section.append(details);
     }else add(section,'p','Nenhuma diária em aberto.');
     target.append(section);
   }
 }
-async function loadRentalPortal(){
-  const token=customerToken, generation=++rentalPortalGeneration;
-  if(!token)return;
+function summarizeRentalContracts(contracts){
+  const keys={total:'total_cents',today:'today_cents',overdue:'overdue_cents'};
+  const result={};
+  for(const [key,field] of Object.entries(keys)){
+    const values=contracts.map(c=>c[field]===null||c[field]===undefined?NaN:Number(c[field]));
+    result[key]=values.every(v=>Number.isSafeInteger(v)&&v>=0)?values.reduce((a,b)=>a+b,0):null;
+  }
+  return result;
+}
+function loadRentalPortal(force=false){
+  const token=customerToken;if(!token)return Promise.resolve();
+  if(!force&&rentalRead?.token===token)return rentalRead.promise;
+  if(!force&&rentalLoadedAt&&Date.now()-rentalLoadedAt<20000)return Promise.resolve();
+  const generation=++rentalPortalGeneration;
+  const promise=fetchRentalPortal(token,generation).finally(()=>{if(rentalRead?.promise===promise)rentalRead=null;});
+  rentalRead={token,promise};return promise;
+}
+async function fetchRentalPortal(token,generation){
   const refresh=$('customerRentalRefresh');
   refresh.disabled=true;
-  $('customerRentalData').textContent='Consultando suas diárias...';
+  setMessage($('rentalLoadStatus'),'warning','Consultando suas diárias...');
+  clearMessage($('rentalDiscoveryStatus'));
+  // Remove obsolete payment controls while the server refreshes contract authorization.
+  $('customerRentalData').replaceChildren();
   try{
     const {response,body}=await api('/api/public/customers/rentals',{headers:{authorization:'Bearer '+token},cache:'no-store'});
     if(generation!==rentalPortalGeneration||token!==customerToken)return;
     if(!response.ok||!body.success)throw new Error('Consulta indisponível.');
     const contracts=Array.isArray(body.contracts)?body.contracts:[];
     rentalPortalAvailable=contracts.length>0;
-    rentalSummaryTotal=contracts.reduce((sum,contract)=>sum+Number(contract.total_cents||0),0);
+    rentalContractCount=contracts.length;rentalSummaryTotal=summarizeRentalContracts(contracts).total;rentalLoadedAt=Date.now();
+    clearMessage($('rentalLoadStatus'));
     if(!rentalPortalAvailable)rentalPortalOpen=false;
     renderRentalContracts(contracts);
   }catch(err){
     if(generation!==rentalPortalGeneration||token!==customerToken)return;
-    rentalSummaryTotal=null;
-    if(rentalPortalAvailable) $('customerRentalData').textContent='Não foi possível atualizar as diárias. Tente novamente.';
+    rentalSummaryTotal=null;rentalLoadedAt=0;
+    setMessage($('rentalLoadStatus'),'warning','Não foi possível atualizar as diárias. Tente novamente.');
+    setMessage($('rentalDiscoveryStatus'),'warning','Não foi possível consultar os contratos. Use Atualizar no topo para tentar novamente.');
   }finally{
     if(generation===rentalPortalGeneration){refresh.disabled=false;renderRentalPortalAccess();}
   }
 }
 $('customerRentalToggle').addEventListener('click',()=>{rentalPortalOpen=!rentalPortalOpen;renderRentalPortalAccess();if(rentalPortalOpen)void loadRentalPortal();});
-$('customerRentalRefresh').addEventListener('click',()=>void loadRentalPortal());
+$('customerRentalRefresh').addEventListener('click',()=>void loadRentalPortal(true));
 
 $('retryCustomerSession').addEventListener('click', () => void restoreCustomerAccount());
 $('customerLogoutButton').addEventListener('click', async () => {
@@ -5625,7 +5662,7 @@ async function bootstrap() {
 
 const sharedCheckout=globalThis.AndreaoCheckout.init({api,token:()=>customerToken,onPaid:async order=>{
   if(order.kind==='wallet')await loadWallet(true);
-  if(order.kind==='rental')await loadRentalPortal();
+  if(order.kind==='rental')await loadRentalPortal(true);
   if(order.kind==='charge')await loadPendingCharges({navigate:currentScreenName!=='account'});
 }});
 
