@@ -672,6 +672,43 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
 @media(max-width:740px){.app.accountMode{padding:16px 14px 28px}#screenAccount{display:flex;flex-direction:column;gap:14px}.accountNav{position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px;width:100%}.navCaption,.navHome{display:none}.accountNavButton{flex-direction:column;gap:4px;justify-content:center;padding:8px 3px;font-size:11px;min-height:53px;text-align:center}.accountMain{width:100%}.accountHeader{margin:6px 0 18px}.accountHeader h1{font-size:27px}.accountHeader p{font-size:12px}.refreshAccount span{display:none}.accountOverview{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.accountBalanceTile{grid-column:1/-1;min-height:148px}.accountTile{padding:14px;min-height:132px}.accountTile>strong{font-size:25px}.actionHero{display:grid;grid-template-columns:40px 1fr;gap:10px;padding:15px}.actionHero .btn{grid-column:1/-1;width:100%}.quickGrid{grid-template-columns:1fr}.accountSection{padding:16px}.card{padding:20px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 
+
+/* Phone-first central: thumb-friendly controls and safe-area-aware navigation. */
+.accountHeaderActions{display:flex;align-items:center;gap:8px;flex:none}
+.mobileHelp{display:none}
+@media(max-width:740px){
+ html{scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+ .app{padding:max(14px,env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom,0px))}
+ .app.accountMode{padding:max(14px,env(safe-area-inset-top)) 14px calc(100px + env(safe-area-inset-bottom,0px))}
+ .brand{margin:0 0 15px;gap:10px}.logo{width:40px;height:40px}.brand-name{font-size:17px}.brand-sub{font-size:9px}
+ #screenAccount{display:block}
+ .accountNav{display:flex;flex-direction:row;align-items:stretch;justify-content:space-around;position:fixed;z-index:20;top:auto;bottom:0;left:0;right:0;width:auto;border:0;border-top:1px solid #dce5de;border-radius:0;background:#fff;box-shadow:0 -4px 18px #172b2109;gap:2px;padding:5px max(6px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left))}
+ .accountNavButton{flex:1;min-width:0;min-height:53px;justify-content:center;font-size:11px;padding:5px 2px;gap:4px;font-weight:700;border-radius:8px}
+ .accountNavButton svg{width:22px;height:22px}
+ .accountNavButton[data-account-view="support"]{display:none}
+ .mobileHelp{display:grid;place-items:center;background:white;border:1px solid var(--line);border-radius:9px;color:#17683d;min-width:44px;min-height:44px;padding:0}
+ .refreshAccount{width:44px;padding:0;min-width:44px}
+ .accountHeader{margin:3px 0 16px;gap:9px}.accountHeader h1{font-size:25px}.accountHeader p{display:none}
+ .actionHero{display:grid;grid-template-columns:40px 1fr;gap:10px;margin:0 0 12px;padding:14px}.actionHeroIcon{width:40px;height:40px}.actionHero h2{font-size:15px}.actionHero p{font-size:12px}.actionHero .btn{min-height:48px;margin-top:2px}
+ .accountOverview{gap:9px;grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 14px}
+ .accountBalanceTile{grid-column:1/-1;min-height:130px;padding:16px}.accountTile{min-height:124px;padding:13px}.accountTile:only-of-type{grid-column:1/-1}
+ .accountBalanceTile>strong{font-size:32px;margin:7px 0 3px}.accountTile>strong{font-size:23px;margin:9px 0 4px}.tileLabel{font-size:12px}
+ .tileAction{min-height:44px;align-items:center;padding:9px 0 0;font-size:12px}.tileDetail{font-size:11px}
+ .accountSection{padding:15px;border-radius:13px}.accountSection h2{margin:0 0 12px}.quickGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .quickAction{display:flex;flex-direction:column;align-items:flex-start;padding:12px;gap:7px;min-height:90px}.quickAction strong{font-size:13px}.quickAction small{font-size:11px}
+ .viewTitle{margin:0 0 14px}.viewTitle h2{font-size:23px}.viewTitle p{font-size:13px}
+ .card{padding:18px;border-radius:15px}.hero{padding:4px 0 16px}.hero-icon{width:56px;height:56px;font-size:29px;margin-bottom:12px}.hero h1{font-size:24px}
+ input,select,textarea{font-size:16px!important;scroll-margin-block:18px 96px}
+ .btn{min-height:48px;padding:13px 14px}.btn.secondary{min-height:44px}
+ #walletBox{padding:16px!important}#walletBox input{height:48px!important}#walletTopupButton{height:48px!important}#walletBox button{min-height:44px}
+ #sharedCheckoutDialog{position:fixed;inset:auto 0 0;margin:0;width:100%!important;max-width:none;max-height:calc(100dvh - 16px)!important;border-radius:18px 18px 0 0!important;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))!important;overscroll-behavior:contain}
+ #sharedCheckoutQr{max-height:38vh;object-fit:contain}#sharedCheckoutClose{min-height:44px}
+ #pendingChargesList label,#customerRentalData label{min-height:52px}#pendingChargesList input[type=checkbox],#customerRentalData input[type=checkbox]{width:20px;height:20px;flex:none}
+ .recordRow{gap:10px;align-items:flex-start}.recordResult{max-width:46%;white-space:normal}.recordRow small{line-height:1.45}
+ #customerLogoutButton{min-height:44px}#customerAccountControls{margin-bottom:12px!important}
+}
+@media(max-width:350px){.app,.app.accountMode{padding-left:10px;padding-right:10px}.accountHeader h1{font-size:22px}.accountNavButton{font-size:10px}.accountTile>strong{font-size:21px}.accountHeaderActions{gap:5px}}
+
 </style>
 </head>
 
@@ -734,7 +771,7 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
   <section class="card hidden" id="screenAccount" aria-label="Minha conta">
     <aside class="accountNav" aria-label="Navegação da central">
       <div class="navCaption">Área do cliente</div>
-      <button class="accountNavButton" type="button" data-account-view="overview"  aria-controls="accountView-overview" aria-current="page"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-6h6v6"/></svg><span>Resumo</span></button>
+      <button class="accountNavButton" type="button" data-account-view="overview"  aria-controls="accountView-overview" aria-current="page"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-6h6v6"/></svg><span>Início</span></button>
       <button class="accountNavButton" type="button" data-account-view="wallet" hidden aria-controls="accountView-wallet" ><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 9h18m-6 5h3"/></svg><span>Carteira</span></button>
       <button class="accountNavButton" type="button" data-account-view="charges"  aria-controls="accountView-charges" ><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 11h7l-1 9 10-12h-8z"/></svg><span>Recargas</span></button>
       <button class="accountNavButton" type="button" data-account-view="rental" hidden aria-controls="accountView-rental" ><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 11 2-6h10l2 6M5 17v2m14-2v2"/><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M7 14h1m8 0h1"/></svg><span>Aluguéis</span></button>
@@ -745,10 +782,11 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
     <div class="accountMain">
       <header class="accountHeader">
         <div><span class="accountEyebrow">Minha conta</span><h1 id="accountGreeting">Minha conta</h1><p>Gerencie suas recargas e pagamentos.</p></div>
-        <button class="refreshAccount" id="accountRefresh" type="button" aria-label="Atualizar minha conta"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 9a8 8 0 0 1 13-4l2 3M4 16l2 3a8 8 0 0 0 13-4"/></svg><span>Atualizar</span></button>
+        <div class="accountHeaderActions"><button class="mobileHelp" data-account-view="support" type="button" aria-label="Ajuda"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4m.1 3h.01"/></svg></button><button class="refreshAccount" id="accountRefresh" type="button" aria-label="Atualizar minha conta"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 9a8 8 0 0 1 13-4l2 3M4 16l2 3a8 8 0 0 0 13-4"/></svg><span>Atualizar</span></button></div>
       </header>
       <div id="accountStatus" class="hidden" role="status"></div>
       <div id="accountView-overview" class="accountView">
+        <div class="actionHero"><div class="actionHeroIcon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 11h7l-1 9 10-12h-8z"/></svg></div><div><h2>Pronto para carregar?</h2><p>Escolha uma unidade e inicie sua recarga.</p></div><button class="btn" type="button" id="accountStartCharge">Iniciar recarga</button></div>
         <div class="accountOverview">
           <div class="accountBalanceTile" id="overviewWalletTile">
             <span class="tileLabel">Saldo disponível</span>
@@ -764,7 +802,6 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
             <button type="button" class="tileAction" data-account-view="rental">Ver diárias <span aria-hidden="true">→</span></button>
           </div>
         </div>
-        <div class="actionHero"><div class="actionHeroIcon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 11h7l-1 9 10-12h-8z"/></svg></div><div><h2>Pronto para carregar?</h2><p>Escolha uma unidade e inicie sua recarga.</p></div><button class="btn" type="button" id="accountStartCharge">Iniciar recarga</button></div>
         <div class="accountSection"><h2>Acesso rápido</h2><div class="quickGrid">
           <button class="quickAction" data-account-view="charges" type="button"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 11h7l-1 9 10-12h-8z"/></svg><span><strong>Recargas</strong><small>Consulte e pague pendências</small></span></button>
           <button class="quickAction" data-account-view="history" type="button"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><strong>Histórico</strong><small>Veja suas últimas recargas</small></span></button>
@@ -2950,6 +2987,7 @@ const screens = {
 let currentScreenName='';
 let accountView='overview',pendingSummaryLoaded=false,rentalSummaryTotal=null;
 function showAccountView(view){
+ const changed=view!==accountView;
  if(!['overview','wallet','charges','rental','history','support'].includes(view))return;
  if(view==='wallet'&&!customerIsPrepaid()||view==='rental'&&!rentalPortalAvailable)view='overview';
  accountView=view;
@@ -2959,6 +2997,7 @@ function showAccountView(view){
  if(view==='history')void loadAccountHistory();
  if(view==='rental')void loadRentalPortal();
  if(view==='wallet')void loadWallet(true);
+ if(changed&&currentScreenName==='account')window.scrollTo({top:0,behavior:'instant'});
 }
 function updateOverview(){
  const prepaid=customerIsPrepaid();$('overviewWalletTile').hidden=!prepaid;
