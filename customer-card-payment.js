@@ -31,6 +31,7 @@
    async function mount({publicKey,amountCents,email,cpf}){
      await unmount();
      const g=generation;
+     let submitted=false;
      if(typeof publicKey!=='string'||!publicKey.trim()||!Number.isSafeInteger(amountCents)||amountCents<1||!document.getElementById(containerId))throw Error('Pagamento com cartão indisponível.');
      const MercadoPago=await load();if(g!==generation)return;
      const mp=new MercadoPago(publicKey,{locale:'pt-BR'});
@@ -44,9 +45,9 @@
        callbacks:{
          onReady:()=>{if(g===generation)onStatus?.('Informe os dados do cartão.');},
          onSubmit:async(form,additional)=>{
-           if(g!==generation||busy)throw Error('Aguarde a confirmação da cobrança.');
+           if(g!==generation||busy||submitted)throw Error('Aguarde a confirmação da cobrança.');
            const payload=safeCardSubmission(form,additional);
-           busy=true;
+           busy=true;submitted=true;
            try{await onSubmit(payload);}
            catch{if(g===generation)onStatus?.('Não foi possível confirmar o pagamento. Consulte a cobrança antes de tentar novamente.');throw Error('Pagamento em conferência.');}
            finally{busy=false;}
