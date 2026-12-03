@@ -1193,7 +1193,14 @@
     }
 
 
-    async function loadChargerState(
+    const chargerReads=new Map();
+    function loadChargerState(button){
+      const key=chargerKey(button.dataset.cp,button.dataset.connector);
+      if(chargerReads.has(key))return chargerReads.get(key);
+      const promise=fetchChargerState(button).finally(()=>{if(chargerReads.get(key)===promise)chargerReads.delete(key);});
+      chargerReads.set(key,promise);return promise;
+    }
+    async function fetchChargerState(
       button
     ) {
 
@@ -1212,6 +1219,8 @@
         );
 
 
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),10000);
       try {
 
         const response =
@@ -1227,6 +1236,7 @@
               connector
             ),
             {
+              signal:controller.signal,
               cache:
                 'no-store'
             }
@@ -1320,11 +1330,18 @@
 
 
         return state;
-      }
+      }finally{clearTimeout(timeout);}
     }
 
 
-    async function refreshAllChargerStates() {
+    let refreshTask=null,refreshTimer=null,lastNetworkRefresh=0;
+    function refreshAllChargerStates(){
+      if(document.hidden)return Promise.resolve();
+      if(refreshTask)return refreshTask;
+      refreshTask=fetchAllChargerStates().finally(()=>{refreshTask=null;lastNetworkRefresh=Date.now();});
+      return refreshTask;
+    }
+    async function fetchAllChargerStates() {
 
       const buttons =
         [
@@ -1523,13 +1540,21 @@
       );
 
 
-    refreshAllChargerStates();
-
-
-    setInterval(
-      refreshAllChargerStates,
-      STATUS_REFRESH_MS
-    );
+    function pauseNetworkRefresh(){if(refreshTimer!==null){clearTimeout(refreshTimer);refreshTimer=null;}}
+    function resumeNetworkRefresh(){
+      pauseNetworkRefresh();
+      if(document.hidden)return;
+      const delay=Math.max(0,STATUS_REFRESH_MS-(Date.now()-lastNetworkRefresh));
+      refreshTimer=setTimeout(async()=>{
+        refreshTimer=null;
+        if(document.hidden)return;
+        await refreshAllChargerStates();
+        if(!document.hidden)resumeNetworkRefresh();
+      },delay);
+    }
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseNetworkRefresh();else resumeNetworkRefresh();});
+    window.addEventListener('online',()=>{if(!document.hidden){lastNetworkRefresh=0;resumeNetworkRefresh();}});
+    resumeNetworkRefresh();
   </script>
 </body>
 </html>
