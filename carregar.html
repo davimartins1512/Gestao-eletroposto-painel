@@ -2999,7 +2999,7 @@ function showAccountView(view){
  for(const p of document.querySelectorAll('.accountView'))p.hidden=p.id!=='accountView-'+view;
  for(const b of document.querySelectorAll('.accountNavButton')){if(b.dataset.accountView===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
  rentalPortalOpen=view==='rental';renderRentalPortalAccess();
- if(view==='charges')void loadPendingCharges({navigate:false});
+ if(view==='charges'&&!customerRestoreRunning)void loadPendingCharges({navigate:false});
  if(view==='history')void loadAccountHistory();
  if(view==='rental')void loadRentalPortal();
  if(view==='wallet')void loadWallet(true);
@@ -3099,15 +3099,17 @@ function updatePendingSelection() {
   $('pendingSelectionTotal').hidden=pendingCharges.length===0;
 }
 
+let pendingReadGeneration=0;
 async function loadPendingCharges({navigate=true}={}) {
   if (!customerToken) return false;
-  const requestedToken=customerToken;
+  const requestedToken=customerToken,generation=++pendingReadGeneration;
   try {
     const { response, body } = await api('/api/public/customers/pending-charges', {
       headers: { authorization: `Bearer ${customerToken}` }
     });
     if (!response.ok || !body.success) throw new Error(body.message || 'Não foi possível consultar as pendências.');
-    if(requestedToken!==customerToken)return false;
+    if(requestedToken!==customerToken||generation!==pendingReadGeneration)return false;
+    const selected=new Set([...document.querySelectorAll('#pendingChargesList input:checked')].map(input=>input.value));
     pendingCharges = body.charges || [];
     pendingSummaryLoaded=true;
     pendingBatches = body.batches || [];
@@ -3121,6 +3123,7 @@ async function loadPendingCharges({navigate=true}={}) {
       checkbox.type = 'checkbox';
       checkbox.value = charge.id;
       checkbox.disabled = !!charge.active_payment_batch_id;
+      checkbox.checked=!checkbox.disabled&&selected.has(charge.id);
       checkbox.addEventListener('change', updatePendingSelection);
       const detail = document.createElement('span');
       const outstanding = Math.max(0, Number(charge.total_amount) - Number(charge.amount_paid || 0));
@@ -3159,7 +3162,7 @@ async function loadPendingCharges({navigate=true}={}) {
     }
     return true;
   } catch (err) {
-    if(requestedToken!==customerToken)return false;
+    if(requestedToken!==customerToken||generation!==pendingReadGeneration)return false;
     pendingSummaryLoaded=false;updateOverview();updatePendingSelection();
     setMessage($('pendingChargesMessage'), 'error', err.message || 'Erro ao atualizar pendências.');
     if(navigate&&currentScreenName!=='account')showScreen('pending');
@@ -5423,6 +5426,7 @@ function saveCustomerLogin(remember) {
 
 function forgetCustomerAccount() {
   walletReadGeneration++;walletRead=null;
+  pendingReadGeneration++;
   accountRequestGeneration++;
   $('accountHistoryList').replaceChildren();$('accountHistoryList').hidden=true;
   sharedCheckout.clear();
