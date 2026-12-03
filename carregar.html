@@ -5505,7 +5505,7 @@ function renderRentalContracts(contracts){
     const section=document.createElement('section');section.className='rentalContract';
     const header=add(section,'div','');header.className='rentalContractHeader';
     add(header,'h3',[contract.car||'Veículo',contract.plate].filter(Boolean).join(' • '));
-    const status=add(header,'span',contract.active===false||contract.end_date?'Encerrado / inativo':contract.active===true?'Ativo':'Situação não informada');status.className='rentalStatus'+(contract.active===true&&!contract.end_date?'':' inactive');
+    const status=add(header,'span',contract.active===false?'Inativo':contract.active===true?(contract.end_date?'Com data de término':'Ativo'):'Situação não informada');status.className='rentalStatus'+(contract.active===true?'':' inactive');
     const meta=add(section,'p','Início: '+formatDay(contract.start_date)+(contract.end_date?' · Término: '+formatDay(contract.end_date):''));meta.className='rentalMeta';
     add(section,'p','Diária contratada: '+money(contract.daily_value));
     add(section,'p','Hoje: '+amount(contract.today_cents)+' · Vencidas: '+amount(contract.overdue_cents));
