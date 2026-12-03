@@ -2077,6 +2077,7 @@ let pendingBatches = [];
 let authorizationId = null;
 let pollTimer = null;
 let sessionRefreshRunning = false;
+let lastForegroundRefresh=0;
 let startRequestRunning=false,stopRequestRunning=false,stopRequestedAt=0;
 let sessionPollGeneration = 0;
 let lastSessionData = null;
@@ -2295,12 +2296,18 @@ async function api(
   path,
   options = {}
 ) {
+  // Bound only connector/session reads; never abort a payment or OCPP command here.
+  const boundedRead=(!options.method||options.method==='GET')&&['/api/public/charging/connector','/api/public/charging/session','/api/public/customers/session'].includes(path.split('?')[0])&&!options.signal;
+  const controller=boundedRead?new AbortController():null;
+  const timeout=controller?setTimeout(()=>controller.abort(),12000):null;
+  try {
   const privateCharging=/^\/api\/public\/charging\/(check-customer|start|stop|session|cancel-start)(?:\?|$)/.test(path);
   const response =
     await fetch(
       API_BASE + path,
       {
         ...options,
+        ...(controller?{signal:controller.signal}:{}),
 
         headers:{
           'content-type':
@@ -2327,6 +2334,7 @@ async function api(
     response,
     body
   };
+  } finally {if(timeout!==null)clearTimeout(timeout);}
 }
 
   // ============================================================
@@ -3501,6 +3509,7 @@ $('registerPhone')
 // ============================================================
 
 async function loadConnector() {
+  const requestedPoint=chargePoint,requestedConnector=connectorId;
 
   $('cpBadge').textContent =
     'Carregador';
@@ -3531,6 +3540,7 @@ async function loadConnector() {
         }
       );
 
+    if(requestedPoint!==chargePoint||requestedConnector!==connectorId)return;
     if (
       !response.ok ||
       !body.success
@@ -3672,6 +3682,7 @@ $('cpBadge').textContent =
     }
 
   } catch (err) {
+    if(requestedPoint!==chargePoint||requestedConnector!==connectorId)return;
 
     console.error(err);
 
@@ -4055,6 +4066,7 @@ $('identifyForm')
     async event => {
 
       event.preventDefault();
+      if(customerRestoreRunning||$('identifyButton').disabled)return;
 
       clearMessage(
         $('identifyMessage')
@@ -4958,11 +4970,19 @@ async function refreshSession() {
 // RENDER CARREGANDO
 // ============================================================
 
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)return;
-  if(authorizationId&&['waiting','charging'].includes(currentScreenName))startPolling();
-  if(customerToken&&customerIsPrepaid()&&['account','ready','charging'].includes(currentScreenName))void loadWallet(true);
-});
+function refreshAfterReturn(){
+  if(document.hidden||!customerToken||customerRestoreRunning||Date.now()-lastForegroundRefresh<2000)return;
+  lastForegroundRefresh=Date.now();
+  if(authorizationId&&['waiting','charging'].includes(currentScreenName)){
+    if(!pollTimer&&!sessionRefreshRunning)startPolling();else void refreshSession();
+  }else if(currentScreenName==='identify'&&!$('retryCustomerSession').classList.contains('hidden')){
+    void restoreCustomerAccount();return;
+  }
+  if(customerIsPrepaid()&&['account','ready','charging'].includes(currentScreenName))void loadWallet(true);
+}
+document.addEventListener('visibilitychange',refreshAfterReturn);
+window.addEventListener('online',refreshAfterReturn);
+window.addEventListener('pageshow',event=>{if(event.persisted)refreshAfterReturn();});
 function renderCharging(
   session
 ) {
@@ -5392,8 +5412,8 @@ if (newChargeButton) {
 
 async function bootstrapLegacy(){
   if(qrWasSpecified&&!hasConnector()){showScreen('invalid');return;}
-  if(hasConnector())await loadConnector();
   showScreen('identify');
+  if(hasConnector())void loadConnector();
   if(getActiveAuthorization())setMessage($('identifyMessage'),'warning','Entre na sua conta para recuperar a recarga.');
 }
 
@@ -5471,6 +5491,7 @@ async function enterCustomerAccount(body, chooseVehicle = false) {
     if(customerIsPrepaid())void loadWallet(true);
     if(resumeActiveSession(body.active_session))return;
   }
+  if(hasConnector()&&!accountOnly)void loadConnector();
   if (customerIsPrepaid()) await loadWallet(true);
   else { currentWallet = null; renderWallet(); }
   clearActiveAuthorization();
@@ -5497,6 +5518,8 @@ async function restoreCustomerAccount(chooseVehicle = false) {
   const retryButton = $('retryCustomerSession');
   loginButton.disabled = true;
   retryButton.disabled = true;
+  $('openRegisterButton').disabled=true;
+  if(!currentCustomer){showScreen('identify');setMessage($('identifyMessage'),'warning','Recuperando sua conta…');}
   try {
     const savedAuthorization = getActiveAuthorization();
     const path = '/api/public/customers/session' + (savedAuthorization ? '?authorization_id=' + encodeURIComponent(savedAuthorization) : '');
@@ -5508,6 +5531,13 @@ async function restoreCustomerAccount(chooseVehicle = false) {
     }
     if (!response.ok || !body.success) throw new Error(body.message || 'Não foi possível recuperar sua conta.');
     customerSessionExpiresAt = String(body.expires_at || stored.expires_at);
+    // Preserve remember-me choice; never turn session-only login into persistent login.
+    for(const storageName of ['sessionStorage','localStorage']){
+      try{const storage=window[storageName],saved=JSON.parse(storage.getItem(CUSTOMER_LOGIN_KEY)||'null');
+        if(saved?.token===stored.token){storage.setItem(CUSTOMER_LOGIN_KEY,JSON.stringify({token:stored.token,expires_at:customerSessionExpiresAt}));$('rememberCustomer').checked=storageName==='localStorage';break;}
+      }catch{}
+    }
+    clearMessage($('identifyMessage'));
     retryButton.classList.add('hidden');
     await enterCustomerAccount(body,chooseVehicle);
   } catch (err) {
@@ -5518,6 +5548,7 @@ async function restoreCustomerAccount(chooseVehicle = false) {
     customerRestoreRunning = false;
     loginButton.disabled = false;
     retryButton.disabled = false;
+    $('openRegisterButton').disabled=false;
   }
 }
 
@@ -5681,7 +5712,6 @@ async function loadAccountHistory(){
 async function bootstrap() {
   if(qrWasSpecified&&!hasConnector())return bootstrapLegacy();
   if(!readCustomerLogin())return bootstrapLegacy();
-  if(hasConnector())await loadConnector();
   await restoreCustomerAccount();
 }
 
