@@ -5400,9 +5400,17 @@ function renderRentalContracts(contracts){
       const update=()=>{const chosen=checks.filter(x=>x.input.checked);selectedTotal.textContent='Total selecionado: '+money(chosen.reduce((s,x)=>s+x.cents,0)/100);previewButton.disabled=!chosen.length;feedback.textContent='';};
       for(const d of contract.days){
         const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:8px;padding:10px 0';
-        const input=document.createElement('input');input.type='checkbox';input.style.width='auto';input.disabled=Boolean(d.review);input.value=d.day;
-        label.append(input,document.createTextNode(d.day.split('-').reverse().join('/')+' — '+money(d.balance_cents/100)+(d.review?' • Em conferência':'')));
+        const input=document.createElement('input');input.type='checkbox';input.style.width='auto';input.disabled=Boolean(d.review||d.existing_checkout);input.value=d.day;
+        label.append(input,document.createTextNode(d.day.split('-').reverse().join('/')+' — '+money(d.balance_cents/100)+(d.review?' • Em conferência':d.existing_checkout?' • Cobrança anterior':'')));
         details.append(label);checks.push({input,cents:d.balance_cents});input.addEventListener('change',update);
+        if(d.legacy_checkout_url){
+          try{
+            const u=new URL(d.legacy_checkout_url);
+            if(u.protocol==='https:'&&u.hostname==='checkout.infinitepay.io'&&!u.port&&!u.username&&!u.password){
+              const link=document.createElement('a');link.className='btn secondary';link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Pagar cobrança anterior (InfinitePay)';details.append(link);
+            }
+          }catch{}
+        }else if(d.existing_checkout)add(details,'p','Cobrança anterior em conferência. Procure o atendimento antes de pagar novamente.');
       }
       all.onclick=()=>{const eligible=checks.filter(x=>!x.input.disabled);const select=eligible.some(x=>!x.input.checked);for(const x of eligible)x.input.checked=select;update();};
       previewButton.onclick=async()=>{
@@ -5415,12 +5423,12 @@ function renderRentalContracts(contracts){
           const {response,body}=await api('/api/public/customers/rentals/preview',{method:'POST',headers:{authorization:'Bearer '+token},body:JSON.stringify({contract_ref:contract.contract_ref,mode:'selected',dates})});
           if(token!==customerToken||generation!==rentalPortalGeneration||!feedback.isConnected)return;
           if(!response.ok||!body.success)throw new Error(body.message||'Não foi possível conferir as diárias.');
-          if(body.payment_available===true&&!body.review_required&&!body.existing_checkout){
+          if(body.selection_eligible===true&&!body.review_required&&!body.existing_checkout){
             if(await sharedCheckout.open('rental',{contract_ref:contract.contract_ref,mode:'selected',dates,amount_cents:Number(body.total_cents)}))return;
           }
           feedback.textContent='Valor confirmado: '+money(body.total_cents/100)+(body.review_required?' • Recebimento em conferência.':body.existing_checkout?' • Já existe cobrança para uma ou mais datas.':' • A emissão de Pix ainda não está disponível.');
         }catch(err){if(token===customerToken&&generation===rentalPortalGeneration&&feedback.isConnected)feedback.textContent=err.message||'Tente novamente.';}
-        finally{if(feedback.isConnected){all.disabled=false;for(let i=0;i<checks.length;i++)checks[i].input.disabled=Boolean(contract.days[i].review);previewButton.disabled=!checks.some(x=>x.input.checked);}}
+        finally{if(feedback.isConnected){all.disabled=false;for(let i=0;i<checks.length;i++)checks[i].input.disabled=Boolean(contract.days[i].review||contract.days[i].existing_checkout);previewButton.disabled=!checks.some(x=>x.input.checked);}}
       };
       details.append(previewButton,feedback);section.append(details);
     }else add(section,'p','Nenhuma diária em aberto.');
