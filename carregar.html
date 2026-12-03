@@ -1990,6 +1990,7 @@ let currentWallet = null;
 let currentWalletTopupId = null;
 let walletPollTimer = null;
 let walletPollAttempts = 0;
+let walletRead=null,walletReadGeneration=0;
 // ============================================================
 // HELPERS
 // ============================================================
@@ -2365,9 +2366,15 @@ if (startButton) {
 // CONSULTAR CARTEIRA
 // ============================================================
 
-async function loadWallet(
-  silent = false
-) {
+function loadWallet(silent=false){
+  const token=customerToken;
+  if(walletRead?.token===token&&token)return walletRead.promise;
+  const generation=walletReadGeneration;
+  const promise=fetchWallet(silent,token,generation).finally(()=>{if(walletRead?.promise===promise)walletRead=null;});
+  walletRead={token,promise};
+  return promise;
+}
+async function fetchWallet(silent,requestedToken,generation) {
 
   /*
    * VIP não chama a API de carteira.
@@ -2415,13 +2422,14 @@ async function loadWallet(
           headers: {
 
             authorization:
-              `Bearer ${customerToken}`
+              `Bearer ${requestedToken}`
 
           }
         }
       );
 
 
+    if(requestedToken!==customerToken||generation!==walletReadGeneration)return null;
     if (
       !response.ok ||
       !body.success
@@ -2506,7 +2514,7 @@ async function loadWallet(
     return body;
 
   } catch (err) {
-
+    if(requestedToken!==customerToken||generation!==walletReadGeneration)return null;
     console.error(
       'WALLET LOAD ERROR:',
       err
@@ -2800,8 +2808,8 @@ function startWalletPolling() {
     setInterval(
       async () => {
 
+        if(document.hidden||walletRead)return;
         walletPollAttempts++;
-
 
         await loadWallet(
           true
@@ -2809,12 +2817,12 @@ function startWalletPolling() {
 
 
         /*
-         * 100 tentativas x 3 segundos
+         * 60 tentativas x 5 segundos
          * = aproximadamente 5 minutos.
          */
         if (
           walletPollAttempts >=
-          100
+          60
         ) {
 
           stopWalletPolling();
@@ -2828,7 +2836,7 @@ function startWalletPolling() {
         }
 
       },
-      3000
+      5000
     );
 }
 
@@ -2888,6 +2896,7 @@ function positionWallet(name) {
 }
 
 function showScreen(name) {
+  const screenChanged=currentScreenName!==name;
   currentScreenName=name;
   $('loginChargerContext').classList.toggle('hidden',!hasConnector());
   $('loginTariff').classList.toggle('hidden',!hasConnector());
@@ -2895,6 +2904,7 @@ function showScreen(name) {
   renderRentalPortalAccess();
   $('customerAccountControls').classList.toggle('hidden', !customerToken || !currentCustomer || ['identify','invalid','register','waiting','charging'].includes(name));
 
+  if(!screenChanged)return;
   Object.values(
     screens
   ).forEach(
@@ -4623,17 +4633,15 @@ function handleStartError(
 // ACOMPANHAMENTO
 // ============================================================
 
-function startPolling() {
-
+function startPolling(){
   stopPolling();
-
-  refreshSession();
-
-  pollTimer =
-    setInterval(
-      refreshSession,
-      POLL_INTERVAL_MS
-    );
+  const generation=sessionPollGeneration;
+  async function tick(){
+    if(generation!==sessionPollGeneration)return;
+    if(!document.hidden)await refreshSession();
+    if(generation===sessionPollGeneration&&authorizationId)pollTimer=setTimeout(tick,document.hidden?30000:POLL_INTERVAL_MS);
+  }
+  void tick();
 }
 
 
@@ -4643,9 +4651,7 @@ function stopPolling() {
 
   if (pollTimer) {
 
-    clearInterval(
-      pollTimer
-    );
+    clearTimeout(pollTimer);
 
     pollTimer =
       null;
@@ -4792,6 +4798,11 @@ async function refreshSession() {
 // RENDER CARREGANDO
 // ============================================================
 
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return;
+  if(authorizationId&&['waiting','charging'].includes(currentScreenName))startPolling();
+  if(customerToken&&customerIsPrepaid()&&['account','ready','charging'].includes(currentScreenName))void loadWallet(true);
+});
 function renderCharging(
   session
 ) {
@@ -4801,7 +4812,7 @@ function renderCharging(
 );
   renderWallet();
   // Refresh while charging without overlapping the checkout polling requests.
-  if(customerIsPrepaid() && !liveWalletRefreshRunning && !walletPollTimer && Date.now()-lastLiveWalletRefresh>=10000){
+  if(customerIsPrepaid() && !liveWalletRefreshRunning && !walletPollTimer && Date.now()-lastLiveWalletRefresh>=20000){
     lastLiveWalletRefresh=Date.now();liveWalletRefreshRunning=true;
     void loadWallet(true).finally(()=>{liveWalletRefreshRunning=false;});
   }
@@ -5254,6 +5265,7 @@ function saveCustomerLogin(remember) {
 }
 
 function forgetCustomerAccount() {
+  walletReadGeneration++;walletRead=null;
   accountRequestGeneration++;
   $('accountHistoryList').replaceChildren();$('accountHistoryList').hidden=true;
   sharedCheckout.clear();
@@ -5291,9 +5303,12 @@ async function enterCustomerAccount(body, chooseVehicle = false) {
   void sharedCheckout.load();
   resetRentalPortal();
   void loadRentalPortal();
+  if(body.active_session){
+    if(customerIsPrepaid())void loadWallet(true);
+    if(resumeActiveSession(body.active_session))return;
+  }
   if (customerIsPrepaid()) await loadWallet(true);
   else { currentWallet = null; renderWallet(); }
-  if (body.active_session && resumeActiveSession(body.active_session)) return;
   clearActiveAuthorization();
   authorizationId = null;
   lastSessionData = null;
