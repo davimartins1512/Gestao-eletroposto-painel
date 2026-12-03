@@ -416,52 +416,76 @@
         align-items:center;
       }
     }
-  </style>
+  
+    /* Customer-facing design system: calm surfaces, high contrast, green actions. */
+    @font-face{font-family:Inter;src:url('fonts/InterVariable.woff2') format('woff2');font-display:swap;font-weight:100 900}
+    :root{--bg:#f4f7f4;--bg2:#f4f7f4;--card:#fff;--card2:#f5f8f5;--line:#dce5de;--text:#172b21;--muted:#53675b;--green:#167344;--green2:#12613a;--greenSoft:#e9f5ed;--shadow:0 4px 20px rgba(25,56,39,.06)}
+    html,body{background:#f4f7f4;color:var(--text);font-family:Inter,system-ui,sans-serif}
+    .page{width:min(1080px,100%);padding:22px 24px 44px}
+    .brand{justify-content:space-between;margin:0 0 30px;gap:14px}
+    .homeBrand{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;min-width:0}
+    .brandIcon{width:44px;height:44px;border-radius:12px;background:#167344;color:#fff;box-shadow:none}
+    .brandTitle,.brandSub{display:block}.brandTitle{font-size:20px;font-weight:700}.brandTitle strong{font-weight:800}.brandSub{font-size:10px;letter-spacing:.09em;color:#587363}
+    .headerAccount,.accountEntryAction,.heroAction{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;text-decoration:none;font-size:14px;font-weight:700;border-radius:10px}
+    .headerAccount{padding:9px 14px;border:1px solid #dce5de;color:#174b31;background:#fff;white-space:nowrap}
+    .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,250px);align-items:center;gap:24px;padding:38px 42px;border-radius:22px;background:#123e2b;color:#fff;box-shadow:none;border:0}
+    .heroBadge{color:#b9f2cc;border-color:#4e8060;background:#214f38;font-size:10px;margin-bottom:18px}.heroBadge .dot{background:#90e3aa;box-shadow:none}
+    .hero h1{font-size:clamp(32px,4vw,50px);line-height:1.08;letter-spacing:-.045em;font-weight:750}
+    .hero p{color:#d0e3d6;max-width:510px;font-size:15px;line-height:1.65;margin:16px 0 24px}
+    .heroAction{background:#a8edba;color:#123e2b;padding:13px 20px}.heroAction:hover{background:#c6f6d1}
+    .heroArt svg{width:100%;max-height:250px}
+    .accountEntry{display:flex;align-items:center;gap:16px;background:white;border:1px solid var(--line);border-radius:16px;padding:22px;margin:20px 0 38px;box-shadow:var(--shadow)}
+    .accountEntryIcon{width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:#e9f5ed;color:#167344;flex:none}
+    .accountEntryText{flex:1;min-width:0}.accountEntry h2{font-size:17px;margin:0 0 6px}.accountEntry p{font-size:13px;color:var(--muted);margin:0;line-height:1.6}
+    .accountEntryAction{color:#fff;background:#167344;padding:12px 16px;white-space:nowrap}
+    .sectionHeading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px;scroll-margin-top:20px}
+    .eyebrow{font-size:11px;font-weight:800;color:#167344;letter-spacing:.09em;text-transform:uppercase}
+    .sectionHeading h2{font-size:25px;letter-spacing:-.035em;margin:5px 0}.sectionHeading p{margin:0;color:var(--muted);font-size:13px}
+    #networkSummary{font-size:12px;color:#53675b;text-align:right;max-width:220px}
+    .list{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .chargerCard{background:#fff;border-radius:15px;box-shadow:var(--shadow)}
+    .chargerCard[data-availability="free"]{order:-1}.chargerCard[data-availability="offline"]{order:2}.chargerCard[data-availability="unknown"]{order:1}
+    .chargerCard>.charger{padding:20px;min-height:124px;background:white;gap:14px;color:var(--text)}
+    .chargerCard>.charger:hover{background:#f3faf5}.chargerIcon{background:#e9f5ed;border:0;color:#167344;width:45px;height:45px;border-radius:11px}
+    .chargerInfo strong{font-size:17px;font-weight:750}.power{color:#276746!important;font-weight:700}.chargerInfo span{font-size:13px}
+    .availability{display:inline-flex!important;width:fit-content;max-width:100%;padding:4px 8px;border-radius:6px;background:#eef2ef;color:#4f6056!important;line-height:1.4}
+    .availability.free{background:#e8f5eb;color:#17683d!important}.availability.busy{background:#fff0d8;color:#8a510a!important}.availability.offline{background:#f3e8e8;color:#893333!important}
+    .chargerMapLink{color:#17683d;background:#fbfdfb;border-top:1px solid var(--line);font-size:13px}.chargerMapLink:hover{background:#e9f5ed;color:#124e2f}
+    .help{color:#52665a;margin-top:24px}
+    .sheet{background:white;color:var(--text);border-radius:20px}.selected,.locationPanel{background:#f1f7f2;border-color:#dce5de}.selectedIcon,.locationPin{background:#e1f0e5;color:#167344}.locationLabel,.locationAddress{color:var(--text)}.locationMapLink{color:#17683d;background:#fff;border-color:#cbdcd0}
+    .btnPrimary{background:#167344;color:#fff;box-shadow:none}.btnSecondary{background:white;color:#172b21}
+    a:focus-visible,button:focus-visible{outline:3px solid #2b9560;outline-offset:3px}
+    @media(max-width:660px){.page{padding:18px 16px 32px}.brand{margin-bottom:18px}.brandTitle{font-size:15px}.brandSub{font-size:9px}.brandIcon{width:38px;height:38px}.headerAccount{font-size:12px;padding:8px 10px}.headerAccount svg{width:17px;height:17px}.hero{grid-template-columns:1fr;padding:25px 22px;gap:0}.heroArt{display:none}.hero h1{font-size:36px}.hero p{font-size:14px;margin:12px 0 20px}.heroAction{width:100%}.accountEntry{display:grid;grid-template-columns:42px 1fr;gap:12px;padding:16px;margin:14px 0 28px}.accountEntryIcon{width:42px;height:42px}.accountEntryAction{grid-column:1/-1}.accountEntry h2{font-size:16px}.sectionHeading{align-items:flex-start;flex-direction:column;gap:7px}.sectionHeading h2{font-size:23px}#networkSummary{text-align:left;max-width:none}.list{grid-template-columns:1fr}.chargerCard>.charger{padding:16px;min-height:108px}}
+    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+</style>
 </head>
 
 <body>
   <main class="page">
 
     <header class="brand">
-      <div class="brandIcon">⚡</div>
-
-      <div class="brandText">
-        <p class="brandTitle">
-          Andreão ELETROPOSTO
-        </p>
-
-        <p class="brandSub">
-          Recarga elétrica
-        </p>
-      </div>
+      <a class="homeBrand" href="index.html" aria-label="Andreão Eletroposto, início">
+        <span class="brandIcon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 13h7l-1 9 10-12h-8l1-8Z"/></svg></span><span class="brandText"><span class="brandTitle">Andreão <strong>Eletroposto</strong></span><span class="brandSub">Mobilidade elétrica</span></span>
+      </a>
+      <a class="headerAccount" href="carregar.html"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Minha conta</span></a>
     </header>
-
-
     <section class="hero">
-
-      <div class="heroBadge">
-        <span class="dot"></span>
-        Iniciar recarga
+      <div class="heroMain">
+        <span class="heroBadge"><span class="dot"></span> Rede de recarga</span>
+        <h1>Energia para<br>seguir em frente.</h1>
+        <p>Encontre um carregador, acompanhe sua recarga e gerencie seus pagamentos em um só lugar.</p>
+        <a class="heroAction" href="#carregadores">Encontrar carregador <span aria-hidden="true">↓</span></a>
       </div>
-
-      <h1>
-        Selecione o carregador
-      </h1>
-
-      <p>
-        Escolha a máquina onde seu veículo está conectado.
-        Na próxima tela você poderá acessar sua conta e iniciar a recarga.
-      </p>
-
+      <div class="heroArt" aria-hidden="true">
+        <svg viewBox="0 0 240 240" fill="none"><circle cx="120" cy="120" r="112" stroke="#7fc39d" stroke-opacity=".22"/><circle cx="120" cy="120" r="86" stroke="#7fc39d" stroke-opacity=".22"/><rect x="63" y="37" width="95" height="164" rx="17" fill="#e0f3e6"/><rect x="77" y="53" width="67" height="52" rx="8" fill="#133e2c"/><path d="m114 62-20 23h15l-3 14 22-25h-16l2-12Z" fill="#85e4a6"/><rect x="84" y="121" width="52" height="5" rx="2.5" fill="#95c8aa"/><rect x="84" y="133" width="37" height="5" rx="2.5" fill="#95c8aa"/><path d="M158 79h12c13 0 24 11 24 24v42c0 11-8 18-18 18s-18-7-18-18v-12" stroke="#8de6a9" stroke-width="7" stroke-linecap="round"/><path d="M180 81v-16m-14 16V65m-5 16h24v11a12 12 0 0 1-24 0V81Z" fill="#8de6a9" stroke="#8de6a9" stroke-width="3" stroke-linecap="round"/><path d="M54 202h114" stroke="#b5e9c6" stroke-width="5" stroke-linecap="round"/></svg>
+      </div>
     </section>
-
-
-    <a href="carregar.html" style="display:block;text-align:center;padding:14px;margin:0 0 18px;border:1px solid #34d399;border-radius:12px;color:inherit;text-decoration:none;font-weight:700">Minha conta · saldo, aluguéis e histórico</a>
-    <div class="sectionTitle">
-      Carregadores disponíveis
-    </div>
-
-
+    <section class="accountEntry" aria-label="Central do cliente">
+      <div class="accountEntryIcon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></div><div class="accountEntryText"><h2>Sua central de recargas</h2><p>Consulte seu saldo, pague pendências e acompanhe seu histórico. Motoristas vinculados também acessam seus aluguéis.</p></div>
+      <a href="carregar.html" class="accountEntryAction">Acessar minha conta <span aria-hidden="true">→</span></a>
+    </section>
+    <section class="sectionHeading" id="carregadores"><div><span class="eyebrow">Nossa rede</span><h2>Escolha onde carregar</h2><p>Confira a unidade e o conector antes de iniciar.</p></div><span id="networkSummary" aria-live="polite">Consultando disponibilidade…</span></section>
     <section
       class="list"
       id="chargerList"
@@ -479,7 +503,7 @@
         data-map-url="https://maps.app.goo.gl/aTTQeje3uxveiaxg7"
         data-connector="2"
       >
-        <div class="chargerIcon">⚡</div>
+        <div class="chargerIcon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 13h7l-1 9 10-12h-8l1-8Z"/></svg></div>
 
         <div class="chargerInfo">
           <strong>
@@ -513,7 +537,7 @@
         data-map-url="https://maps.app.goo.gl/aTTQeje3uxveiaxg7"
         data-connector="1"
       >
-        <div class="chargerIcon">⚡</div>
+        <div class="chargerIcon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 13h7l-1 9 10-12h-8l1-8Z"/></svg></div>
 
         <div class="chargerInfo">
           <strong>
@@ -547,7 +571,7 @@
         data-map-url="https://maps.app.goo.gl/HBo4r5ihfiUeWHYk7"
         data-connector="1"
       >
-        <div class="chargerIcon">⚡</div>
+        <div class="chargerIcon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 13h7l-1 9 10-12h-8l1-8Z"/></svg></div>
 
         <div class="chargerInfo">
           <strong>
@@ -581,7 +605,7 @@
         data-cp="SMARTER296"
         data-connector="1"
       >
-        <div class="chargerIcon">⚡</div>
+        <div class="chargerIcon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 13h7l-1 9 10-12h-8l1-8Z"/></svg></div>
 
         <div class="chargerInfo">
           <strong>
@@ -615,7 +639,7 @@
         data-map-url="https://www.google.com/maps/search/?api=1&amp;query=R.%20Angelim%20da%20Mata%2C%20204%20-%20Res.%20Centro%20da%20Serra%2C%20Serra%20-%20ES%2C%2029179-254"
         data-connector="1"
       >
-        <div class="chargerIcon">⚡</div>
+        <div class="chargerIcon"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 13h7l-1 9 10-12h-8l1-8Z"/></svg></div>
 
         <div class="chargerInfo">
           <strong>
@@ -640,7 +664,7 @@
 
 
     <p class="help">
-      Confira o nome/local do carregador antes de continuar.
+      Conecte o veículo, selecione o carregador e acesse sua conta para iniciar.
     </p>
 
   </main>
@@ -990,6 +1014,7 @@
       }
 
 
+      if (['faulted','unavailable','reserved','unknown'].includes(String(state.status||'').toLowerCase()) || (state.error_code && String(state.error_code).toLowerCase()!=='noerror')) return 'offline';
       if (state.busy) {
 
         return 'busy';
@@ -1294,6 +1319,13 @@
             )
         )
       );
+      const summary=document.getElementById('networkSummary');
+      const states=buttons.map(b=>chargerStates.get(chargerKey(b.dataset.cp,b.dataset.connector)));
+      const available=states.filter(s=>statusClass(s)==='free').length;
+      const known=states.filter(s=>s&&!s.error&&!s.loading).length;
+      summary.textContent=known===0?'Status temporariamente indisponível':available+' de '+buttons.length+' conectores livres'+(known<buttons.length?' · consulta parcial':'');
+      for(const button of buttons){const card=button.closest('.chargerCard');if(card)card.dataset.availability=statusClass(chargerStates.get(chargerKey(button.dataset.cp,button.dataset.connector)));}
+
     }
 
 
