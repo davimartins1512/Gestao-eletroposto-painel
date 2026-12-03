@@ -1870,6 +1870,8 @@ input:focus{
       <button id="sharedCheckoutSubmit" type="submit" class="btn">Gerar Pix</button>
       <button id="sharedCheckoutCard" type="button" class="btn secondary" disabled>Cartão — em preparação</button>
     </form>
+    <div id="sharedCheckoutCardContainer" hidden></div>
+    <iframe id="sharedCheckoutChallenge" title="Autenticação de segurança do cartão" referrerpolicy="no-referrer" hidden style="width:100%;height:420px;border:0"></iframe>
     <p id="sharedCheckoutStatus" role="status" aria-live="polite"></p>
     <img id="sharedCheckoutQr" alt="QR Code Pix desta cobrança" hidden style="width:220px;max-width:100%;background:#fff;padding:8px;margin:12px auto">
     <textarea id="sharedCheckoutCode" aria-label="Pix Copia e Cola" readonly hidden rows="3" style="width:100%;box-sizing:border-box;word-break:break-all"></textarea>
@@ -1888,6 +1890,7 @@ input:focus{
 
 
 <script src="project-ui.js"></script>
+<script src="customer-card-payment.js"></script>
 <script src="customer-checkout-ui.js"></script>
 <script>
 'use strict';
