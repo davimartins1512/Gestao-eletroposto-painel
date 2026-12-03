@@ -7642,7 +7642,7 @@ async function openCustomerWallet(
   onclick="openCustomerWallet('${customer.id}')"
 >
   Carteira
-</button><button class="btn secondary small" type="button" onclick="closeModal();AndreaoInbox.open('${String(customer.phone||'').replace(/\D/g,'')}')">Conversar no WhatsApp</button>
+</button><button class="btn secondary small" type="button" onclick="openLegacyDebtAdmin('${customer.id}')">A pagar / dívida anterior</button><button class="btn secondary small" type="button" onclick="closeModal();AndreaoInbox.open('${String(customer.phone||'').replace(/\D/g,'')}')">Conversar no WhatsApp</button>
 
   </div>
 
@@ -11065,6 +11065,43 @@ function render(){refreshSelects();const id=document.querySelector('.tab.active'
 function downloadBackup(){const payload={app:'Andreão Eletroposto',exportedAt:nowIso(),data:db},blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`backup-andreao-${isoToday()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 restoreFile.addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const parsed=JSON.parse(r.result),d=parsed.data||parsed;if(!d.drivers)throw new Error('Formato inválido');if(!confirm('Importar dados do backup para sua conta?'))return;for(const x of d.drivers||[])await ins('drivers',{user_id:currentUser.id,name:x.name||'',phone:x.phone||'',car:x.car||'',plate:x.plate||'',daily_value:x.daily??x.daily_value??0,start_date:x.start||x.start_date||isoToday(),end_date:x.end||x.end_date||null,active:x.active!==false,notes:x.notes||''});for(const x of d.clients||[])await ins('clients',{user_id:currentUser.id,name:x.name||'',phone:x.phone||'',plate:x.plate||'',notes:x.notes||''});alert('Importação básica concluída. Motoristas e clientes foram importados.');await loadAll()}catch(err){alert(err.message)}};r.readAsText(f);e.target.value=''});
 AndreaoInbox.init({backend:BACKEND_URL,token:getAdminAccessToken,user:()=>currentUser?.id,tab:goTab});
+let legacyDebtAdminGeneration=0;
+async function openLegacyDebtAdmin(customerId){
+ const generation=++legacyDebtAdminGeneration;
+ const customer=(db.ocppCustomers||[]).find(c=>c.id===customerId);
+ if(!customer)return alert('Cliente não encontrado.');
+ showModal('Dívida anterior — '+esc(customer.name||'Cliente'),'<p>Consultando saldo...</p>');
+ const request=async(payload)=>{
+ const token=await getAdminAccessToken();if(!token)throw Error('Entre novamente.');
+ const response=await fetch(BACKEND_URL+'/api/admin/customers/'+encodeURIComponent(customerId)+'/legacy-debt',{method:payload?'POST':'GET',cache:'no-store',headers:{authorization:'Bearer '+token,'content-type':'application/json'},...(payload?{body:JSON.stringify(payload)}:{})});
+ const body=await response.json();if(!response.ok||!body.success)throw Error(body.message||'Consulta indisponível.');return body.debt;
+ };
+ try{
+ const debt=await request();if(generation!==legacyDebtAdminGeneration)return;
+ showModal('Dívida anterior — '+esc(customer.name||'Cliente'),'<p>Saldo devedor: <strong>'+money(debt.balance_cents/100)+'</strong></p><p>Use apenas débitos que não estejam nas recargas ou diárias já cobradas pelo sistema.</p><div class="form-grid"><div><label>Operação</label><select id="legacyKind"><option value="charge">Adicionar dívida</option><option value="manual_payment">Registrar pagamento recebido</option><option value="credit_adjustment">Desconto / correção</option></select></div><div><label>Valor (R$)</label><input id="legacyValue" inputmode="decimal"></div><div class="full"><label>Descrição visível ao cliente</label><input id="legacyDescription" maxlength="300" placeholder="Ex.: Diárias anteriores à integração"></div><div id="legacyMethodBox" class="full" hidden><label>Forma de pagamento</label><select id="legacyMethod"><option value="pix">Pix</option><option value="cash">Dinheiro</option><option value="card">Cartão</option><option value="other">Outro</option></select></div></div><button class="btn" id="legacyCommit" type="button">Registrar lançamento</button><p id="legacyFeedback" role="status"></p><h3>Movimentações recentes</h3><div id="legacyAdminRows"></div>');
+ const target=document.getElementById('legacyAdminRows');
+ for(const e of debt.entries||[]){const row=document.createElement('p');row.textContent=new Date(e.created_at).toLocaleString('pt-BR')+' · '+e.description+' · '+(e.kind==='charge'?'+ ':'− ')+money(e.amount_cents/100)+' · saldo '+money(e.balance_after_cents/100);target.append(row);}
+ if(!target.childNodes.length)target.textContent='Nenhum lançamento.';
+ const kind=document.getElementById('legacyKind'),button=document.getElementById('legacyCommit'),feedback=document.getElementById('legacyFeedback');
+ kind.onchange=()=>{document.getElementById('legacyMethodBox').hidden=kind.value!=='manual_payment';};
+ let pending=null;
+ button.onclick=async()=>{
+ if(generation!==legacyDebtAdminGeneration||!button.isConnected)return;
+ const raw=document.getElementById('legacyValue').value.trim().replace(',','.'),amount=/^\d+(\.\d{1,2})?$/.test(raw)?Math.round(Number(raw)*100):NaN;
+ const description=document.getElementById('legacyDescription').value.trim(),type=kind.value;
+ const method=type==='manual_payment'?document.getElementById('legacyMethod').value:null;
+ if(!Number.isSafeInteger(amount)||amount<=0||amount>1000000000||description.length<3||(type!=='charge'&&amount>Number(debt.balance_cents))){feedback.textContent='Confira valor e descrição.';return;}
+ const signature=JSON.stringify([type,amount,description,method]);
+ if(pending&&pending.signature!==signature){feedback.textContent='Consulte o extrato antes de alterar um lançamento ainda não confirmado.';return;}
+ if(!confirm('Confirmar '+kind.options[kind.selectedIndex].text+' de '+money(amount/100)+' para este cliente?'))return;
+ if(!pending)pending={signature,id:crypto.randomUUID()};
+ button.disabled=true;feedback.textContent='Registrando...';
+ try{await request({request_id:pending.id,kind:type,amount_cents:amount,description,payment_method:method,expected_balance_cents:Number(debt.balance_cents),confirm:true});if(generation===legacyDebtAdminGeneration&&button.isConnected)await openLegacyDebtAdmin(customerId);}
+ catch(err){if(button.isConnected){feedback.textContent=err.message;button.disabled=false;}}
+ };
+ }catch(err){if(generation===legacyDebtAdminGeneration)showModal('Dívida anterior','<p>'+esc(err.message)+'</p>');}
+}
+
 AndreaoBulk.init({backend:BACKEND_URL,token:getAdminAccessToken,modal:showModal,close:closeModal,money,esc,refresh:async id=>{await loadAll();await openOcppCustomer(id);}});
 AndreaoRentals.init({backend:BACKEND_URL,token:getAdminAccessToken,modal:showModal,money,esc,today:isoToday,drivers:()=>db.drivers,payments:()=>db.rentalPayments,invoices:()=>readAllRows('rental_invoices'),refresh:loadAll});
 AndreaoFinance.init({backend:BACKEND_URL,token:getAdminAccessToken,user:()=>currentUser?.id,today:isoToday});
