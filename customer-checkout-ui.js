@@ -2,7 +2,7 @@
 (function(root){
   const prefix='/api/public/customers/checkout';
   const brl=cents=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(cents)/100);
-  const labels={wallet:'Adicionar saldo',rental:'Pagar diárias',charge:'Pagar recargas'};
+  const labels={wallet:'Adicionar saldo',rental:'Pagar diárias',charge:'Pagar recargas',legacy_debt:'Abater dívida anterior'};
   const validOrderId=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id);
   function init({api,token,onPaid}){
     const get=id=>document.getElementById(id);
