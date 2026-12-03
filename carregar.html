@@ -810,7 +810,7 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
         </div></div>
       </div>
       <section class="accountView" id="accountView-wallet" hidden><div class="viewTitle"><h2>Carteira</h2><p>Consulte o saldo e adicione créditos para suas recargas.</p></div><div id="accountWalletSlot"></div><div class="accountSection"><h2>Extrato recente</h2><div id="accountWalletHistory" aria-live="polite" class="recordList">Consultando extrato…</div></div></section>
-      <section class="accountView" id="accountView-charges" hidden><div class="viewTitle"><h2>Minhas recargas</h2><p>Consulte suas pendências ou inicie uma nova recarga.</p></div><div class="accountSection"><h2>Pagamentos pendentes</h2><strong id="chargesViewTotal" class="viewAmount">—</strong><p id="chargesViewCount">Consultando pendências…</p><button class="btn" type="button" id="accountPending">Consultar pendências</button><a class="btn secondary accountLink" href="index.html">Escolher carregador</a></div></section>
+      <section class="accountView" id="accountView-charges" hidden><div class="viewTitle"><h2>Minhas recargas</h2><p>Consulte suas pendências ou inicie uma nova recarga.</p></div><div class="accountSection"><h2>Pagamentos pendentes</h2><strong id="chargesViewTotal" class="viewAmount">—</strong><p id="chargesViewCount">Consultando pendências…</p><div id="accountPendingSlot"></div><a class="btn secondary accountLink" href="index.html">Escolher carregador</a></div></section>
       <section class="accountView" id="accountView-rental" hidden><div class="viewTitle"><h2>Meus aluguéis</h2><p>Consulte seu veículo, valores e diárias em aberto.</p></div><div id="accountRentalSlot"></div></section>
       <section class="accountView" id="accountView-history" hidden><div class="viewTitle"><h2>Histórico de recargas</h2><p>Consulte as últimas recargas finalizadas na sua conta.</p></div><div class="accountSection"><button id="accountHistory" class="btn secondary smallRefresh" type="button"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 9a8 8 0 0 1 13-4l2 3M4 16l2 3a8 8 0 0 0 13-4"/></svg> Atualizar histórico</button><div id="accountHistoryList" class="recordList" hidden aria-live="polite"></div></div></section>
       <section class="accountView" id="accountView-support" hidden><div class="viewTitle"><h2>Como podemos ajudar?</h2><p>Orientações para resolver os problemas mais comuns.</p></div><div class="accountSection"><details><summary>Como iniciar uma recarga?</summary><p>Conecte o cabo ao veículo, escolha o carregador correto e entre na sua conta. Confirme a placa e inicie a recarga.</p></details><details><summary>O pagamento ainda não apareceu.</summary><p>Consulte os pagamentos em andamento e atualize o saldo ou as pendências. Não gere uma nova cobrança sem conferir a anterior.</p></details><details><summary>O carregador está indisponível.</summary><p>Confira o status na página inicial. Se houver uma recarga ativa na sua conta, retorne à central para acompanhar ou encerrá-la.</p></details><details><summary>Problemas com cadastro ou aluguel.</summary><p>Procure o atendimento do Eletroposto para conferir sua conta e o vínculo do contrato.</p></details><a href="index.html" class="btn secondary accountLink">Ver unidades e localização</a></div></section>
@@ -1213,12 +1213,15 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
       <h1>Pagamentos pendentes</h1>
       <p>Selecione as recargas que deseja pagar ou quite todas em uma cobrança.</p>
     </div>
-    <div id="pendingChargesList"></div>
+    <div id="pendingHomeSlot"></div>
+    <div id="pendingPaymentPanel">
+    <div id="pendingChargesList" aria-live="polite"></div>
     <div id="pendingSelectionTotal" style="margin:16px 0;font-weight:800"></div>
     <div id="pendingChargesMessage" class="hidden"></div>
-    <button class="btn payment" type="button" onclick="payPendingCharges(false)">Pagar selecionadas</button>
-    <button class="btn secondary" type="button" onclick="payPendingCharges(true)">Pagar todas as pendências</button>
-    <button class="btn secondary" type="button" onclick="loadPendingCharges()">↻ Atualizar pagamentos</button>
+    <button class="btn payment" id="pendingPaySelected" disabled type="button" onclick="payPendingCharges(false)">Pagar selecionadas</button>
+    <button class="btn secondary" id="pendingPayAll" disabled type="button" onclick="payPendingCharges(true)">Pagar todas as pendências</button>
+    <button class="btn secondary" id="pendingRefresh" type="button">Atualizar pagamentos</button>
+    </div>
     <button class="btn secondary" id="pendingContinueButton" type="button" onclick="continueAfterPending()">Continuar para recarga</button>
     <button class="btn secondary" type="button" onclick="returnToAccount()">Minha conta</button>
   </section>
@@ -2618,6 +2621,8 @@ async function fetchWallet(silent,requestedToken,generation) {
 
   } catch (err) {
     if(requestedToken!==customerToken||generation!==walletReadGeneration)return null;
+    currentWallet=null;renderWallet();
+    $('accountWalletHistory').textContent='Não foi possível atualizar o extrato. Tente novamente.';
     console.error(
       'WALLET LOAD ERROR:',
       err
@@ -2994,6 +2999,7 @@ function showAccountView(view){
  for(const p of document.querySelectorAll('.accountView'))p.hidden=p.id!=='accountView-'+view;
  for(const b of document.querySelectorAll('.accountNavButton')){if(b.dataset.accountView===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
  rentalPortalOpen=view==='rental';renderRentalPortalAccess();
+ if(view==='charges')void loadPendingCharges({navigate:false});
  if(view==='history')void loadAccountHistory();
  if(view==='rental')void loadRentalPortal();
  if(view==='wallet')void loadWallet(true);
@@ -3036,6 +3042,8 @@ function showScreen(name) {
   const screenChanged=currentScreenName!==name;
   currentScreenName=name;
   document.querySelector('.app').classList.toggle('accountMode',name==='account');
+  const pendingPanel=$('pendingPaymentPanel'),pendingSlot=$(name==='account'?'accountPendingSlot':'pendingHomeSlot');
+  if(pendingPanel.parentElement!==pendingSlot)pendingSlot.appendChild(pendingPanel);
   const rental=$('customerRentalPortal'),rentalSlot=$(name==='account'?'accountRentalSlot':'rentalPortalHome');
   if(rental.parentElement!==rentalSlot)rentalSlot.appendChild(rental);
   $('loginChargerContext').classList.toggle('hidden',!hasConnector());
@@ -3086,6 +3094,9 @@ function updatePendingSelection() {
       sum + Math.max(0, Number(charge.total_amount) - Number(charge.amount_paid || 0)), 0);
   $('pendingSelectionTotal').textContent =
     `Selecionadas: ${ids.length} carga(s) • Total: ${money(amount)}`;
+  $('pendingPaySelected').disabled=!pendingSummaryLoaded||ids.length===0;
+  $('pendingPayAll').disabled=!pendingSummaryLoaded||!pendingCharges.some(c=>!c.active_payment_batch_id);
+  $('pendingSelectionTotal').hidden=pendingCharges.length===0;
 }
 
 async function loadPendingCharges({navigate=true}={}) {
@@ -3100,6 +3111,7 @@ async function loadPendingCharges({navigate=true}={}) {
     pendingCharges = body.charges || [];
     pendingSummaryLoaded=true;
     pendingBatches = body.batches || [];
+    clearMessage($('pendingChargesMessage'));
     const list = $('pendingChargesList');
     list.replaceChildren();
     for (const charge of pendingCharges) {
@@ -3136,9 +3148,10 @@ async function loadPendingCharges({navigate=true}={}) {
       link.textContent = `Abrir cobrança já criada • ${money(Number(batch.amount_cents)/100)}`;
       list.append(link);
     }
+    if(!pendingCharges.length&&!pendingBatches.length)setMessage($('pendingChargesMessage'),'success','Nenhuma recarga pendente.');
     updatePendingSelection();
     renderAccountSummary();
-    if(!navigate)return true;
+    if(!navigate||currentScreenName==='account')return true;
     if (pendingCharges.length) {
       showScreen('pending');
     } else if (screens.pending && !screens.pending.classList.contains('hidden')) {
@@ -3147,14 +3160,15 @@ async function loadPendingCharges({navigate=true}={}) {
     return true;
   } catch (err) {
     if(requestedToken!==customerToken)return false;
-    pendingSummaryLoaded=false;updateOverview();
+    pendingSummaryLoaded=false;updateOverview();updatePendingSelection();
     setMessage($('pendingChargesMessage'), 'error', err.message || 'Erro ao atualizar pendências.');
-    if(navigate)showScreen('pending');
+    if(navigate&&currentScreenName!=='account')showScreen('pending');
     return false;
   }
 }
 
 async function payPendingCharges(all) {
+  if(!pendingSummaryLoaded)return setMessage($('pendingChargesMessage'),'warning','Atualize as pendências antes de pagar.');
   const ids = all ? pendingCharges.filter(charge => !charge.active_payment_batch_id).map(charge => charge.id)
     : [...document.querySelectorAll('#pendingChargesList input:checked')].map(input => input.value);
   if (!ids.length) {
@@ -5424,6 +5438,7 @@ function forgetCustomerAccount() {
   currentPlate = '';
   currentVehicles = [];
   pendingCharges = [];
+  $('pendingChargesList').replaceChildren();clearMessage($('pendingChargesMessage'));
   pendingSummaryLoaded=false;rentalSummaryTotal=null;accountView='overview';$('accountWalletHistory').textContent='Consultando extrato…';
   pendingBatches = [];
   currentWallet = null;
@@ -5458,6 +5473,7 @@ async function enterCustomerAccount(body, chooseVehicle = false) {
   authorizationId = null;
   lastSessionData = null;
   if(accountOnly||!hasConnector()||chooseVehicle){
+    clearMessage($('accountStatus'));
     showAccountHome();
     if(!(await loadPendingCharges({navigate:false})))setMessage($('accountStatus'),'warning','Não foi possível atualizar as pendências. Tente atualizar sua conta.');
     return;
@@ -5642,10 +5658,7 @@ $('accountStartCharge').addEventListener('click',()=>{
   // The same-origin session will be restored on the selected charger page.
   window.location.href='index.html';
 });
-$('accountPending').addEventListener('click',async()=>{
-  accountOnly=true;showScreen('pending');
-  if(await loadPendingCharges({navigate:false})&&!pendingCharges.length)setMessage($('pendingChargesMessage'),'success','Nenhuma recarga pendente.');
-});
+$('pendingRefresh').addEventListener('click',()=>void loadPendingCharges({navigate:currentScreenName!=='account'}));
 $('accountRefresh').addEventListener('click',()=>void returnToAccount());
 for(const button of document.querySelectorAll('[data-account-view]'))button.addEventListener('click',()=>showAccountView(button.dataset.accountView));
 $('accountHistory').addEventListener('click',()=>void loadAccountHistory());
@@ -5673,7 +5686,7 @@ async function bootstrap() {
 const sharedCheckout=globalThis.AndreaoCheckout.init({api,token:()=>customerToken,onPaid:async order=>{
   if(order.kind==='wallet')await loadWallet(true);
   if(order.kind==='rental')await loadRentalPortal();
-  if(order.kind==='charge')await loadPendingCharges();
+  if(order.kind==='charge')await loadPendingCharges({navigate:currentScreenName!=='account'});
 }});
 
 bootstrap();
