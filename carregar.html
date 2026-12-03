@@ -1853,6 +1853,28 @@ input:focus{
       <p style="font-size:12px;color:#94a3b8">Os pagamentos das diárias ainda são tratados pelo atendimento. Não há cobrança nova nesta consulta.</p>
     </div>
   </section>
+  <section id="sharedCheckoutOpenList" class="card" hidden aria-label="Pagamentos em andamento"></section>
+  <dialog id="sharedCheckoutDialog" style="width:min(92vw,420px);max-height:88dvh;overflow:auto;border:1px solid #334155;border-radius:18px;background:#101713;color:#fff;padding:20px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <h2 id="sharedCheckoutHeading">Pagamento</h2>
+      <button id="sharedCheckoutClose" type="button" class="btn secondary" style="width:auto">Fechar</button>
+    </div>
+    <p style="font-size:13px;color:#94a3b8">Total da cobrança</p>
+    <strong id="sharedCheckoutAmount" style="display:block;font-size:28px;margin-bottom:14px"></strong>
+    <form id="sharedCheckoutForm">
+      <div id="sharedCheckoutEmailBox" hidden>
+        <label for="sharedCheckoutEmail">Seu e-mail (somente no primeiro pagamento)</label>
+        <input id="sharedCheckoutEmail" type="email" autocomplete="email" maxlength="254" style="width:100%;box-sizing:border-box;margin:8px 0;padding:12px;border-radius:8px">
+      </div>
+      <button id="sharedCheckoutSubmit" type="submit" class="btn">Gerar Pix</button>
+      <button id="sharedCheckoutCard" type="button" class="btn secondary" disabled>Cartão — em preparação</button>
+    </form>
+    <p id="sharedCheckoutStatus" role="status" aria-live="polite"></p>
+    <img id="sharedCheckoutQr" alt="QR Code Pix desta cobrança" hidden style="width:220px;max-width:100%;background:#fff;padding:8px;margin:12px auto">
+    <textarea id="sharedCheckoutCode" aria-label="Pix Copia e Cola" readonly hidden rows="3" style="width:100%;box-sizing:border-box;word-break:break-all"></textarea>
+    <button id="sharedCheckoutCopy" type="button" class="btn" hidden>Copiar código Pix</button>
+    <button id="sharedCheckoutRefresh" type="button" class="btn secondary" hidden>Já paguei · consultar pagamento</button>
+  </dialog>
   <div id="customerAccountControls" class="hidden" style="text-align:center;margin:12px 0">
     <button class="btn secondary" id="customerLogoutButton" type="button">Sair da minha conta</button>
     <div id="customerAccountMessage" class="hidden" role="status"></div>
@@ -1865,6 +1887,7 @@ input:focus{
 
 
 <script src="project-ui.js"></script>
+<script src="customer-checkout-ui.js"></script>
 <script>
 'use strict';
 
@@ -2547,6 +2570,11 @@ async function createWalletTopup() {
   }
 
 
+  try {
+    if(await sharedCheckout.open('wallet',{amount_cents:Math.round(amount*100)}))return;
+  } catch(err) {
+    return setMessage($('walletMessage'),'error',err.message||'Tente novamente.');
+  }
   /*
    * Abrimos uma aba imediatamente.
    *
@@ -2943,6 +2971,10 @@ async function payPendingCharges(all) {
   if (!ids.length) {
     return setMessage($('pendingChargesMessage'), 'warning', 'Selecione pelo menos uma recarga.');
   }
+  try {
+    const total=Math.round(pendingCharges.filter(c=>ids.includes(c.id)).reduce((sum,c)=>sum+Math.max(0,Number(c.total_amount)-Number(c.amount_paid||0)),0)*100);
+    if(await sharedCheckout.open('charge',{session_ids:ids,amount_cents:total}))return;
+  }catch(err){return setMessage($('pendingChargesMessage'),'error',err.message||'Tente novamente.');}
   const checkoutWindow = window.open('', '_blank');
   try {
     const { response, body } = await api('/api/public/customers/pay-pending-charges', {
@@ -5437,6 +5469,7 @@ function saveCustomerLogin(remember) {
 }
 
 function forgetCustomerAccount() {
+  sharedCheckout.clear();
   resetRentalPortal();
   stopPolling();
   stopWalletPolling();
@@ -5467,6 +5500,8 @@ async function enterCustomerAccount(body, chooseVehicle = false) {
   currentVehicles = Array.isArray(body.vehicles) ? body.vehicles : [];
   currentPlate = '';
   if (!currentCustomer || currentCpf.length !== 11) throw new Error('Cadastro indisponível.');
+  sharedCheckout.clear();
+  void sharedCheckout.load();
   resetRentalPortal();
   void loadRentalPortal();
   if (customerIsPrepaid()) await loadWallet(true);
@@ -5572,6 +5607,9 @@ function renderRentalContracts(contracts){
           const {response,body}=await api('/api/public/customers/rentals/preview',{method:'POST',headers:{authorization:'Bearer '+token},body:JSON.stringify({contract_ref:contract.contract_ref,mode:'selected',dates})});
           if(token!==customerToken||generation!==rentalPortalGeneration||!feedback.isConnected)return;
           if(!response.ok||!body.success)throw new Error(body.message||'Não foi possível conferir as diárias.');
+          if(body.payment_available===true&&!body.review_required&&!body.existing_checkout){
+            if(await sharedCheckout.open('rental',{contract_ref:contract.contract_ref,mode:'selected',dates,amount_cents:Number(body.total_cents)}))return;
+          }
           feedback.textContent='Valor confirmado: '+money(body.total_cents/100)+(body.review_required?' • Recebimento em conferência.':body.existing_checkout?' • Já existe cobrança para uma ou mais datas.':' • A emissão de Pix ainda não está disponível.');
         }catch(err){if(token===customerToken&&generation===rentalPortalGeneration&&feedback.isConnected)feedback.textContent=err.message||'Tente novamente.';}
         finally{if(feedback.isConnected){all.disabled=false;for(let i=0;i<checks.length;i++)checks[i].input.disabled=Boolean(contract.days[i].review);previewButton.disabled=!checks.some(x=>x.input.checked);}}
@@ -5625,6 +5663,12 @@ async function bootstrap() {
   await loadConnector();
   await restoreCustomerAccount();
 }
+
+const sharedCheckout=globalThis.AndreaoCheckout.init({api,token:()=>customerToken,onPaid:async order=>{
+  if(order.kind==='wallet')await loadWallet(true);
+  if(order.kind==='rental')await loadRentalPortal();
+  if(order.kind==='charge')await loadPendingCharges();
+}});
 
 bootstrap();
 </script>
