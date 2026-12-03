@@ -5556,6 +5556,41 @@ function renderRentalContracts(contracts){
       };
       const selection=add(details,'div','');selection.className='rentalSelection';selection.append(selectedTotal,previewButton,feedback);update();section.append(details);
     }else add(section,'p','Nenhuma diária em aberto.');
+    const history=add(section,'details','');add(history,'summary','Histórico de diárias recebidas');
+    const monthLabel=add(history,'label','Mês de referência');
+    const month=document.createElement('input');month.type='month';
+    month.value=AndreaoUI.operationalDay().slice(0,7);month.max=month.value;monthLabel.append(month);
+    const readButton=add(history,'button','Consultar histórico');readButton.type='button';readButton.className='btn secondary';
+    const historyRows=add(history,'div','');historyRows.setAttribute('aria-live','polite');
+    let historyGeneration=0;
+    async function readHistory(){
+      const token=customerToken,generation=rentalPortalGeneration,request=++historyGeneration,period=month.value;
+      const current=()=>token===customerToken&&generation===rentalPortalGeneration&&request===historyGeneration&&historyRows.isConnected;
+      historyRows.replaceChildren();readButton.disabled=true;
+      if(!period){historyRows.textContent='Selecione um mês.';readButton.disabled=false;return;}
+      historyRows.textContent='Consultando recebimentos...';
+      try{
+        const {response,body}=await api('/api/public/customers/rentals/history?contract_ref='+encodeURIComponent(contract.contract_ref)+'&month='+encodeURIComponent(period),{headers:{authorization:'Bearer '+token},cache:'no-store'});
+        if(!current())return;
+        if(!response.ok||!body.success||!Array.isArray(body.days))throw Error(body.message||'Histórico indisponível.');
+        historyRows.replaceChildren();
+        const total=body.days.reduce((sum,d)=>sum+Number(d.received_cents),0);
+        add(historyRows,'strong','Recebido no período: '+amount(total));
+        if(!body.days.length){add(historyRows,'p','Nenhum recebimento registrado neste mês.');return;}
+        const methodLabels={mercadopago:'Mercado Pago',infinitepay:'InfinitePay',manual:'Quitação por fora',registered:'Registro administrativo'};
+        for(const d of body.days){
+          const line=add(historyRows,'div','');line.className='recordRow';
+          const info=add(line,'div','');add(info,'strong',formatDay(d.day));add(info,'small',(d.methods||[]).map(m=>methodLabels[m]||'Registro').join(' · '));
+          const result=add(line,'div','');result.className='recordResult';add(result,'strong',amount(d.received_cents));
+          const label=d.status==='review'?'Em conferência':d.status==='paid'?(d.rate_source==='invoice'?'Quitada':'Quitada pela diária atual'):'Parcial';
+          const status=add(result,'small',label);status.className='recordStatus '+(d.status==='paid'?'isPaid':'isPending');
+        }
+        add(historyRows,'p','As datas correspondem às diárias, não necessariamente ao dia da transferência. Sem fatura histórica, a situação usa o valor atual do contrato como referência.');
+      }catch(err){if(current())historyRows.textContent=err.message||'Não foi possível consultar.';}
+      finally{if(current())readButton.disabled=false;}
+    }
+    history.addEventListener('toggle',()=>{if(history.open&&!historyRows.textContent)void readHistory();});
+    month.addEventListener('change',()=>void readHistory());readButton.addEventListener('click',()=>void readHistory());
     target.append(section);
   }
 }
