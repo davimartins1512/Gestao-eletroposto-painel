@@ -51,6 +51,7 @@
 <button class="nav-btn" data-tab="messages" type="button"><span data-admin-icon="message" aria-hidden="true"></span><span>WhatsApp</span></button>
 <div class="nav-group-label">FINANCEIRO</div>
 <button class="nav-btn" data-tab="receivable" type="button"><span data-admin-icon="wallet" aria-hidden="true"></span><span>A receber</span></button>
+<button class="nav-btn" data-tab="mpFinance" type="button"><span data-admin-icon="receipt" aria-hidden="true"></span><span>Pagamentos digitais</span></button>
 <button class="nav-btn" data-tab="expenses" type="button"><span data-admin-icon="receipt" aria-hidden="true"></span><span>Despesas</span></button>
 <button class="nav-btn" data-tab="reports" type="button"><span data-admin-icon="chart" aria-hidden="true"></span><span>Relatórios</span></button>
 <div class="nav-group-label">LOCAÇÃO</div>
@@ -232,6 +233,7 @@
 
 </section>
       <section class="tab" id="expenses"><div class="toolbar"><button class="btn" onclick="openExpenseModal()">+ Nova despesa</button></div><div class="box"><div class="filters"><input id="expenseMonth" type="month"><select id="expenseCategory"><option value="">Todas</option><option>Energia</option><option>Manutenção</option><option>Seguro</option><option>Limpeza</option><option>Impostos</option><option>Outros</option></select></div><div class="table-wrap" id="expensesList"></div></div></section>
+      <section class="tab" id="mpFinance"><div class="box"><h3>Pagamentos Mercado Pago</h3><p class="muted">Consulta somente leitura. Valores brutos das ordens; não representam faturamento líquido. Créditos de carteira não são receita de recarga. Taxas e detalhes de rejeição não estão disponíveis nesta consulta.</p><form class="filters" id="mpFinanceFilter"><label>De <input type="date" id="mpFinanceFrom" required></label><label>Até <input type="date" id="mpFinanceTo" required></label><select aria-label="Finalidade" id="mpFinanceKind"><option value="">Todas as finalidades</option><option value="wallet">Carteira</option><option value="charge">Recargas</option><option value="rental">Diárias</option></select><select aria-label="Método" id="mpFinanceMethod"><option value="">Todos os métodos</option><option value="pix">Pix</option><option value="credit_card">Crédito</option><option value="debit_card">Débito</option></select><select aria-label="Situação" id="mpFinanceStatus"><option value="">Todas as situações</option><option value="paid">Confirmado</option><option value="pending">Aguardando</option><option value="reserved">Reservado</option><option value="uncertain">Em verificação</option><option value="review">Em conferência</option><option value="cancelled">Cancelado</option></select><button type="submit" class="btn">Consultar</button></form><p class="err" role="alert" id="mpFinanceError"></p></div><div class="grid" id="mpFinanceCards"></div><div class="box"><div class="history-pagination"><span id="mpFinancePage" aria-live="polite"></span><div><button type="button" class="btn secondary small" id="mpFinancePrev" disabled>Anterior</button> <button type="button" class="btn secondary small" id="mpFinanceNext" disabled>Próxima</button></div></div><div class="table-wrap" id="mpFinanceRows" aria-live="polite"></div></div></section>
       <section class="tab" id="reports"><div class="toolbar"><button class="btn" type="button" onclick="openChargerRevenue()">Faturamento por carregador e bico</button></div><div class="box"><div class="filters"><input id="reportMonth" type="month"><button class="btn secondary" onclick="renderReports()">Atualizar</button></div><div id="reportBody"></div></div></section>
       <section class="tab" id="data"><div class="box"><h3>Backup / migração</h3><p class="muted">Exporte seus dados ou importe um arquivo de backup compatível com o painel.</p><div class="toolbar"><button class="btn" onclick="downloadBackup()">Baixar backup</button><button class="btn secondary" onclick="document.getElementById('restoreFile').click()">Importar backup</button><input id="restoreFile" type="file" accept=".json" style="display:none"></div></div><div class="box"><h3>Conta</h3><div id="systemInfo"></div></div></section>
     </main>
@@ -245,6 +247,7 @@
 <script src="admin-ui.js"></script>
 <script src="admin-live.js"></script>
 <script src="admin-history.js"></script>
+<script src="admin-finance.js"></script>
 <script src="admin-inbox.js"></script>
 <script src="admin-bulk-payments.js"></script>
 <script src="admin-rentals.js"></script>
@@ -331,7 +334,7 @@ function loadAll() {
 async function ins(table,row){const {error}=await supa.from(table).insert(row);if(error)throw error}
 async function upd(table,id,row){const {error}=await supa.from(table).update(row).eq('id',id);if(error)throw error}
 async function del(table,id){const {error}=await supa.from(table).delete().eq('id',id);if(error)throw error}
-function goTab(id){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav-btn[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));const b=document.querySelector(`.nav-btn[data-tab="${id}"]`);pageTitle.textContent=b?b.textContent.replace(/^[^A-Za-zÀ-ÿ]+/,'').trim():'Gestão';sidebar.classList.remove('open');render();if(id==='messages'){void loadWhatsappStatus(true);AndreaoInbox.load();}}
+function goTab(id){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav-btn[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));const b=document.querySelector(`.nav-btn[data-tab="${id}"]`);pageTitle.textContent=b?b.textContent.replace(/^[^A-Za-zÀ-ÿ]+/,'').trim():'Gestão';sidebar.classList.remove('open');render();if(id==='messages'){void loadWhatsappStatus(true);AndreaoInbox.load();}if(id==='mpFinance'){void AndreaoFinance.load(1);}else{AndreaoFinance.clear();}}
 document.querySelectorAll('.nav-btn[data-tab]').forEach(b=>b.addEventListener('click',()=>goTab(b.dataset.tab)));menuBtn.addEventListener('click',()=>sidebar.classList.toggle('open'));
 loginForm.addEventListener('submit',async e=>{e.preventDefault();loginError.textContent='';const {data,error}=await supa.auth.signInWithPassword({email:loginEmail.value.trim(),password:loginPass.value});if(error)return loginError.textContent=error.message;currentUser=data.user;login.classList.add('hidden');shell.style.display='block';await loadAll()});
 logoutBtn.addEventListener('click',async()=>{await supa.auth.signOut();location.reload()});
@@ -11064,6 +11067,7 @@ restoreFile.addEventListener('change',async e=>{const f=e.target.files[0];if(!f)
 AndreaoInbox.init({backend:BACKEND_URL,token:getAdminAccessToken,user:()=>currentUser?.id,tab:goTab});
 AndreaoBulk.init({backend:BACKEND_URL,token:getAdminAccessToken,modal:showModal,close:closeModal,money,esc,refresh:async id=>{await loadAll();await openOcppCustomer(id);}});
 AndreaoRentals.init({backend:BACKEND_URL,token:getAdminAccessToken,modal:showModal,money,esc,today:isoToday,drivers:()=>db.drivers,payments:()=>db.rentalPayments,invoices:()=>readAllRows('rental_invoices'),refresh:loadAll});
+AndreaoFinance.init({backend:BACKEND_URL,token:getAdminAccessToken,user:()=>currentUser?.id,today:isoToday});
 AndreaoHistory.bind(renderOcpp);driverSearch.addEventListener('input',renderDrivers);driverStatus.addEventListener('change',renderDrivers);dailyDate.addEventListener('change',renderDaily);dailyDriver.addEventListener('change',renderDaily);chargeSearch.addEventListener('input',renderCharges);chargeStatus.addEventListener('change',renderCharges);chargeMonth.addEventListener('change',renderCharges);document
   .getElementById('receiveSearch')
   ?.addEventListener(
