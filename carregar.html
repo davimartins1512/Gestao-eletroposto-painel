@@ -690,6 +690,20 @@ input:focus{
   <!-- IDENTIFICAÇÃO -->
   <!-- ===================================================== -->
 
+  <section class="card hidden" id="screenAccount" aria-label="Minha conta">
+    <div class="hero" style="text-align:left">
+      <h1 id="accountGreeting">Minha conta</h1>
+      <p>Recargas, saldo, aluguéis e pagamentos em um só lugar.</p>
+    </div>
+    <div id="accountWalletSlot"></div>
+    <div id="accountStatus" class="hidden" role="status"></div>
+    <button class="btn" type="button" id="accountStartCharge">Iniciar recarga</button>
+    <button class="btn secondary" type="button" id="accountPending">Minhas recargas pendentes</button>
+    <button class="btn secondary" type="button" id="accountHistory">Histórico de recargas</button>
+    <div id="accountHistoryList" hidden aria-live="polite"></div>
+    <button class="btn secondary" type="button" id="accountRental" hidden>Meus aluguéis</button>
+    <button class="btn secondary" type="button" id="accountRefresh">Atualizar minha conta</button>
+  </section>
   <section
     class="card hidden"
     id="screenIdentify"
@@ -710,7 +724,7 @@ input:focus{
         de 4 dígitos para continuar.
       </p>
 
-      <div class="charger-pill">
+      <div class="charger-pill" id="loginChargerContext">
 
         <span
           class="pill"
@@ -783,6 +797,11 @@ input:focus{
   ></div>
 
 
+  <label style="display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13px">
+    <input type="checkbox" id="rememberCustomer" checked style="width:auto;flex-shrink:0">
+    Manter conectado por 30 dias neste aparelho (desmarque se for compartilhado).
+  </label>
+  <button class="btn secondary hidden" id="retryCustomerSession" type="button">Tentar recuperar minha conta</button>
   <button
     class="btn"
     id="identifyButton"
@@ -803,7 +822,7 @@ input:focus{
 </form>
 
 
-<div class="tariff">
+<div class="tariff" id="loginTariff">
   Tarifa:
   <strong>
     R$ 1,69 / kWh
@@ -853,7 +872,7 @@ input:focus{
   <button
     class="btn secondary"
     type="button"
-    onclick="showScreen('identify')"
+    onclick="returnToAccount()"
   >
     Voltar
   </button>
@@ -1096,6 +1115,7 @@ input:focus{
     <button class="btn secondary" type="button" onclick="payPendingCharges(true)">Pagar todas as pendências</button>
     <button class="btn secondary" type="button" onclick="loadPendingCharges()">↻ Atualizar pagamentos</button>
     <button class="btn secondary" type="button" onclick="continueAfterPending()">Continuar para recarga</button>
+    <button class="btn secondary" type="button" onclick="returnToAccount()">Minha conta</button>
   </section>
 
   <!-- ===================================================== -->
@@ -1449,7 +1469,7 @@ input:focus{
     <button
       class="btn secondary"
       type="button"
-      onclick="showScreen('identify')"
+      onclick="returnToAccount()"
     >
       Voltar
     </button>
@@ -1465,6 +1485,7 @@ input:focus{
     class="card hidden"
     id="screenWaiting"
   >
+    <div id="waitingConnectionMessage" class="hidden" role="status"></div>
 
     <div class="waiting">
 
@@ -1506,6 +1527,7 @@ input:focus{
     class="card hidden"
     id="screenCharging"
   >
+    <div id="liveConnectionMessage" class="hidden" role="status"></div>
 
     <div class="status-head">
 
@@ -1829,7 +1851,7 @@ input:focus{
       <button
         class="btn secondary"
         type="button"
-        onclick="showScreen('identify')"
+        onclick="returnToAccount()"
       >
         Voltar
       </button>
@@ -1839,6 +1861,44 @@ input:focus{
   </section>
 
 
+  <section id="customerRentalPortal" class="card hidden" aria-label="Aluguéis">
+    <button id="customerRentalToggle" class="btn secondary" type="button" aria-expanded="false" aria-controls="customerRentalContents">Meus aluguéis</button>
+    <div id="customerRentalContents" class="hidden">
+      <h2>Minhas diárias</h2>
+      <div id="customerRentalData" role="status"></div>
+      <button id="customerRentalRefresh" class="btn secondary" type="button">Atualizar diárias</button>
+      <p style="font-size:12px;color:#94a3b8">Os pagamentos das diárias ainda são tratados pelo atendimento. Não há cobrança nova nesta consulta.</p>
+    </div>
+  </section>
+  <section id="sharedCheckoutOpenList" class="card" hidden aria-label="Pagamentos em andamento"></section>
+  <style>#sharedCheckoutDialog [hidden],#sharedCheckoutOpenList[hidden]{display:none!important}#sharedCheckoutDialog::backdrop{background:rgba(0,0,0,.68)}</style>
+  <dialog id="sharedCheckoutDialog" style="width:min(92vw,420px);max-height:88dvh;overflow:auto;border:1px solid #334155;border-radius:18px;background:#101713;color:#fff;padding:20px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <h2 id="sharedCheckoutHeading">Pagamento</h2>
+      <button id="sharedCheckoutClose" type="button" class="btn secondary" style="width:auto">Fechar</button>
+    </div>
+    <p style="font-size:13px;color:#94a3b8">Total da cobrança</p>
+    <strong id="sharedCheckoutAmount" style="display:block;font-size:28px;margin-bottom:14px"></strong>
+    <form id="sharedCheckoutForm">
+      <div id="sharedCheckoutEmailBox" hidden>
+        <label for="sharedCheckoutEmail">Seu e-mail (somente no primeiro pagamento)</label>
+        <input id="sharedCheckoutEmail" type="email" autocomplete="email" maxlength="254" style="width:100%;box-sizing:border-box;margin:8px 0;padding:12px;border-radius:8px">
+      </div>
+      <button id="sharedCheckoutSubmit" type="submit" class="btn">Gerar Pix</button>
+      <button id="sharedCheckoutCard" type="button" class="btn secondary" disabled>Cartão — em preparação</button>
+    </form>
+    <div id="sharedCheckoutCardContainer" hidden></div>
+    <iframe id="sharedCheckoutChallenge" title="Autenticação de segurança do cartão" referrerpolicy="no-referrer" hidden style="width:100%;height:420px;border:0"></iframe>
+    <p id="sharedCheckoutStatus" role="status" aria-live="polite"></p>
+    <img id="sharedCheckoutQr" alt="QR Code Pix desta cobrança" hidden style="width:220px;max-width:100%;background:#fff;padding:8px;margin:12px auto">
+    <textarea id="sharedCheckoutCode" aria-label="Pix Copia e Cola" readonly hidden rows="3" style="width:100%;box-sizing:border-box;word-break:break-all"></textarea>
+    <button id="sharedCheckoutCopy" type="button" class="btn" hidden>Copiar código Pix</button>
+    <button id="sharedCheckoutRefresh" type="button" class="btn secondary" hidden>Já paguei · consultar pagamento</button>
+  </dialog>
+  <div id="customerAccountControls" class="hidden" style="text-align:center;margin:12px 0">
+    <button class="btn secondary" id="customerLogoutButton" type="button">Sair da minha conta</button>
+    <div id="customerAccountMessage" class="hidden" role="status"></div>
+  </div>
   <div class="footer">
     Andreão ELETROPOSTO • Recarga elétrica
   </div>
@@ -1847,6 +1907,8 @@ input:focus{
 
 
 <script src="project-ui.js"></script>
+<script src="customer-card-payment.js"></script>
+<script src="customer-checkout-ui.js"></script>
 <script>
 'use strict';
 
@@ -1874,12 +1936,12 @@ const params =
     window.location.search
   );
 
-const chargePoint =
+let chargePoint =
   String(
     params.get('cp') || ''
   ).trim();
 
-const connectorId =
+let connectorId =
   Number(
     params.get('connector')
   );
@@ -1888,10 +1950,17 @@ const connectorId =
 // ============================================================
 // ESTADO
 // ============================================================
-
+const qrWasSpecified=params.has('cp')||params.has('connector');
+const hasConnector=()=>Boolean(chargePoint&&Number.isInteger(connectorId)&&connectorId>0);
+let accountOnly=!qrWasSpecified;
+let accountRequestGeneration=0;
 let currentCpf = '';
 let currentPlate = '';
 let customerToken = '';
+let customerSessionExpiresAt = '';
+let customerRestoreRunning = false;
+const CUSTOMER_LOGIN_KEY = 'andreao_customer_login_v1';
+let rentalPortalGeneration=0, rentalPortalAvailable=false, rentalPortalOpen=false;
 let currentCustomer = null;
 let currentVehicles = [];
 let pendingCharges = [];
@@ -1899,6 +1968,7 @@ let pendingBatches = [];
 let authorizationId = null;
 let pollTimer = null;
 let sessionRefreshRunning = false;
+let startRequestRunning=false,stopRequestRunning=false,stopRequestedAt=0;
 let sessionPollGeneration = 0;
 let lastSessionData = null;
 
@@ -1920,6 +1990,7 @@ let currentWallet = null;
 let currentWalletTopupId = null;
 let walletPollTimer = null;
 let walletPollAttempts = 0;
+let walletRead=null,walletReadGeneration=0;
 // ============================================================
 // HELPERS
 // ============================================================
@@ -2115,6 +2186,7 @@ async function api(
   path,
   options = {}
 ) {
+  const privateCharging=/^\/api\/public\/charging\/(check-customer|start|stop|session|cancel-start)(?:\?|$)/.test(path);
   const response =
     await fetch(
       API_BASE + path,
@@ -2125,7 +2197,8 @@ async function api(
           'content-type':
             'application/json',
 
-          ...(options.headers || {})
+          ...(options.headers || {}),
+          ...(privateCharging&&customerToken?{authorization:'Bearer '+customerToken}:{})
         }
       }
     );
@@ -2293,9 +2366,15 @@ if (startButton) {
 // CONSULTAR CARTEIRA
 // ============================================================
 
-async function loadWallet(
-  silent = false
-) {
+function loadWallet(silent=false){
+  const token=customerToken;
+  if(walletRead?.token===token&&token)return walletRead.promise;
+  const generation=walletReadGeneration;
+  const promise=fetchWallet(silent,token,generation).finally(()=>{if(walletRead?.promise===promise)walletRead=null;});
+  walletRead={token,promise};
+  return promise;
+}
+async function fetchWallet(silent,requestedToken,generation) {
 
   /*
    * VIP não chama a API de carteira.
@@ -2343,13 +2422,14 @@ async function loadWallet(
           headers: {
 
             authorization:
-              `Bearer ${customerToken}`
+              `Bearer ${requestedToken}`
 
           }
         }
       );
 
 
+    if(requestedToken!==customerToken||generation!==walletReadGeneration)return null;
     if (
       !response.ok ||
       !body.success
@@ -2434,7 +2514,7 @@ async function loadWallet(
     return body;
 
   } catch (err) {
-
+    if(requestedToken!==customerToken||generation!==walletReadGeneration)return null;
     console.error(
       'WALLET LOAD ERROR:',
       err
@@ -2525,6 +2605,11 @@ async function createWalletTopup() {
   }
 
 
+  try {
+    if(await sharedCheckout.open('wallet',{amount_cents:Math.round(amount*100)}))return;
+  } catch(err) {
+    return setMessage($('walletMessage'),'error',err.message||'Tente novamente.');
+  }
   /*
    * Abrimos uma aba imediatamente.
    *
@@ -2723,8 +2808,8 @@ function startWalletPolling() {
     setInterval(
       async () => {
 
+        if(document.hidden||walletRead)return;
         walletPollAttempts++;
-
 
         await loadWallet(
           true
@@ -2732,12 +2817,12 @@ function startWalletPolling() {
 
 
         /*
-         * 100 tentativas x 3 segundos
+         * 60 tentativas x 5 segundos
          * = aproximadamente 5 minutos.
          */
         if (
           walletPollAttempts >=
-          100
+          60
         ) {
 
           stopWalletPolling();
@@ -2751,7 +2836,7 @@ function startWalletPolling() {
         }
 
       },
-      3000
+      5000
     );
 }
 
@@ -2761,6 +2846,7 @@ function startWalletPolling() {
 // ============================================================
 
 const screens = {
+  account:$('screenAccount'),
   invalid:
     $('screenInvalid'),
 
@@ -2801,7 +2887,7 @@ let liveWalletRefreshRunning=false;
 
 function positionWallet(name) {
   const box=$('walletBox');
-  const slot=$(name==='charging'?'chargingWalletSlot':'walletHomeSlot');
+  const slot=$(name==='charging'?'chargingWalletSlot':name==='account'?'accountWalletSlot':'walletHomeSlot');
   if(box && slot && box.parentElement!==slot)slot.appendChild(box);
   if($('walletTopupHelp'))$('walletTopupHelp').textContent=name==='charging'
     ? 'Adicione saldo sem encerrar a carga. Após a confirmação, o crédito amplia esta carga automaticamente. Pague antes de o saldo acabar; se a parada já foi solicitada, o valor fica para a próxima carga.'
@@ -2810,9 +2896,15 @@ function positionWallet(name) {
 }
 
 function showScreen(name) {
+  const screenChanged=currentScreenName!==name;
   currentScreenName=name;
+  $('loginChargerContext').classList.toggle('hidden',!hasConnector());
+  $('loginTariff').classList.toggle('hidden',!hasConnector());
   positionWallet(name);
+  renderRentalPortalAccess();
+  $('customerAccountControls').classList.toggle('hidden', !customerToken || !currentCustomer || ['identify','invalid','register','waiting','charging'].includes(name));
 
+  if(!screenChanged)return;
   Object.values(
     screens
   ).forEach(
@@ -2832,6 +2924,7 @@ function showScreen(name) {
 }
 
 async function continueAfterPending() {
+  if(!hasConnector()||accountOnly){showAccountHome();return;}
   const activeVehicles = currentVehicles.filter(
     vehicle => vehicle?.active !== false &&
       normalizePlate(vehicle?.plate).length === 7
@@ -2854,13 +2947,15 @@ function updatePendingSelection() {
     `Selecionadas: ${ids.length} carga(s) • Total: ${money(amount)}`;
 }
 
-async function loadPendingCharges() {
-  if (!customerToken) return;
+async function loadPendingCharges({navigate=true}={}) {
+  if (!customerToken) return false;
+  const requestedToken=customerToken;
   try {
     const { response, body } = await api('/api/public/customers/pending-charges', {
       headers: { authorization: `Bearer ${customerToken}` }
     });
     if (!response.ok || !body.success) throw new Error(body.message || 'Não foi possível consultar as pendências.');
+    if(requestedToken!==customerToken)return false;
     pendingCharges = body.charges || [];
     pendingBatches = body.batches || [];
     const list = $('pendingChargesList');
@@ -2900,15 +2995,18 @@ async function loadPendingCharges() {
       list.append(link);
     }
     updatePendingSelection();
+    renderAccountSummary();
+    if(!navigate)return true;
     if (pendingCharges.length) {
       showScreen('pending');
     } else if (screens.pending && !screens.pending.classList.contains('hidden')) {
-      await continueAfterPending();
+      if(accountOnly||!hasConnector())showAccountHome();else await continueAfterPending();
     }
     return true;
   } catch (err) {
+    if(requestedToken!==customerToken)return false;
     setMessage($('pendingChargesMessage'), 'error', err.message || 'Erro ao atualizar pendências.');
-    showScreen('pending');
+    if(navigate)showScreen('pending');
     return false;
   }
 }
@@ -2919,6 +3017,10 @@ async function payPendingCharges(all) {
   if (!ids.length) {
     return setMessage($('pendingChargesMessage'), 'warning', 'Selecione pelo menos uma recarga.');
   }
+  try {
+    const total=Math.round(pendingCharges.filter(c=>ids.includes(c.id)).reduce((sum,c)=>sum+Math.max(0,Number(c.total_amount)-Number(c.amount_paid||0)),0)*100);
+    if(await sharedCheckout.open('charge',{session_ids:ids,amount_cents:total}))return;
+  }catch(err){return setMessage($('pendingChargesMessage'),'error',err.message||'Tente novamente.');}
   const checkoutWindow = window.open('', '_blank');
   try {
     const { response, body } = await api('/api/public/customers/pay-pending-charges', {
@@ -3038,9 +3140,7 @@ if (cancelStartButton) {
           lastSessionData =
             null;
 
-          showScreen(
-            'identify'
-          );
+          void returnToAccount();
 
           return;
         }
@@ -3097,9 +3197,7 @@ if (cancelStartButton) {
             null;
 
 
-          showScreen(
-            'identify'
-          );
+          void returnToAccount();
 
 
         } catch (err) {
@@ -3466,8 +3564,14 @@ function resumeActiveSession(
     ).trim();
 
   if (!activeAuthorizationId) {
-    return false;
+    showError('Recarga em andamento','Existe uma recarga vinculada à sua conta que precisa de conferência. Procure o atendimento antes de iniciar outra.');
+    return true;
   }
+  // The authenticated server returns the real OCPP identity; never reuse a different scanned connector.
+  if(!activeSession.charge_point||!Number.isInteger(Number(activeSession.connector_id))||Number(activeSession.connector_id)<=0){
+    showError('Recarga em andamento','Não foi possível identificar o carregador desta recarga. Atualize sua conta ou procure o atendimento.');return true;
+  }
+  chargePoint=String(activeSession.charge_point);connectorId=Number(activeSession.connector_id);chargePointName=activeSession.charge_point_name||chargePoint;
 
   authorizationId =
     activeAuthorizationId;
@@ -3595,7 +3699,7 @@ function renderVehicleSelection() {
 async function selectVehicle(
   plate
 ) {
-
+  if(!hasConnector()||accountOnly){showAccountHome();return;}
   currentPlate =
     normalizePlate(
       plate
@@ -3872,70 +3976,14 @@ $('identifyForm')
         }
 
 
-        customerToken =
-          String(
-            body.token ||
-            ''
-          );
+        customerToken = String(body.token || '');
+        customerSessionExpiresAt = String(body.expires_at || '');
+        if (!customerToken) throw new Error('Sessão inválida.');
+        saveCustomerLogin($('rememberCustomer').checked);
+        $('pin').value = '';
+        $('retryCustomerSession').classList.add('hidden');
+        await restoreCustomerAccount();
 
-        currentCustomer =
-          body.customer ||
-          null;
-
-        currentVehicles =
-          Array.isArray(
-            body.vehicles
-          )
-            ? body.vehicles
-            : [];
-
-        currentCustomer =
-  body.customer ||
-  null;
-
-currentVehicles =
-  Array.isArray(
-    body.vehicles
-  )
-    ? body.vehicles
-    : [];
-
-
-/*
- * Se for cliente pré-pago,
- * já consulta o saldo.
- *
- * Uma eventual falha de carteira
- * NÃO interrompe o login nesta fase.
- */
-if (
-  customerIsPrepaid()
-) {
-
-  await loadWallet(
-    true
-  );
-
-} else {
-
-  currentWallet =
-    null;
-}
-
-
-        if (
-          body.active_session &&
-          resumeActiveSession(
-            body.active_session
-          )
-        ) {
-          return;
-        }
-
-
-        if (!(await loadPendingCharges())) return;
-        if (pendingCharges.length) return;
-        await continueAfterPending();
 
       } catch (err) {
 
@@ -4239,134 +4287,13 @@ if (
         }
 
 
-      if (
-  body.approval_status ===
-  'approved'
-) {
-
-  const {
-    response:
-      checkResponse,
-    body:
-      checkBody
-  } =
-    await api(
-      '/api/public/charging/check-customer',
-      {
-        method:'POST',
-
-        body:
-          JSON.stringify({
-            cpf:
-              currentCpf,
-
-            plate:
-              currentPlate
-          })
+      if(body.approval_status==='approved'){
+        $('cpf').value=currentCpf;
+        $('pin').value='';
+        showScreen('identify');
+        setMessage($('identifyMessage'),'success','Cadastro aprovado! Entre com seu CPF e PIN para continuar.');
+        return;
       }
-    );
-
-
-  if (
-    !checkResponse.ok ||
-    !checkBody.success
-  ) {
-    throw new Error(
-      checkBody.message ||
-      'Cadastro criado, mas não foi possível validar a liberação.'
-    );
-  }
-
-
-  if (
-    checkBody.blocked
-  ) {
-
-    showError(
-      'Cadastro bloqueado',
-      'Seu cadastro está bloqueado para novos carregamentos. Procure o atendimento.'
-    );
-
-    return;
-  }
-
-
-  if (
-    !checkBody.vehicle_registered
-  ) {
-
-    showError(
-      'Veículo não cadastrado',
-      'A placa informada não está vinculada ao seu cadastro.'
-    );
-
-    return;
-  }
-
-
-  if (
-    checkBody.vehicle_active ===
-    false
-  ) {
-
-    showError(
-      'Veículo indisponível',
-      'Este veículo está desativado no cadastro.'
-    );
-
-    return;
-  }
-
-
-  if (
-    checkBody.allowed_by_limits ===
-    false
-  ) {
-
-    if (
-      checkBody.limit_reason ===
-      'pending_charges_limit'
-    ) {
-
-      showError(
-        'Pagamento pendente',
-        'Você atingiu seu limite de recargas pendentes. Quite o pagamento antes de iniciar uma nova recarga.'
-      );
-
-      return;
-    }
-
-
-    if (
-      checkBody.limit_reason ===
-      'pending_amount_limit'
-    ) {
-
-      showError(
-        'Limite de crédito atingido',
-        'Você atingiu seu limite financeiro para novas recargas.'
-      );
-
-      return;
-    }
-
-
-    showError(
-      'Recarga não liberada',
-      'Seu limite para novas recargas foi atingido.'
-    );
-
-    return;
-  }
-
-
-  prepareReadyScreen(
-    checkBody
-  );
-
-  return;
-}
-
 
 showScreen(
   'approval'
@@ -4411,7 +4338,7 @@ $('startButton')
 
 
 async function stopCharging() {
-
+  if(stopRequestRunning||(stopRequestedAt&&Date.now()-stopRequestedAt<30000))return;
   if (!authorizationId) {
     return;
   }
@@ -4426,6 +4353,8 @@ async function stopCharging() {
     return;
   }
 
+  stopRequestRunning=true;
+  stopRequestedAt=Date.now();
   setButtonLoading(
     $('stopChargeButton'),
     true,
@@ -4470,30 +4399,26 @@ async function stopCharging() {
      * Continuamos consultando a sessão
      * até o carregador enviar StopTransaction.
      */
-    $('stopChargeButton')
-      .textContent =
-        'Aguardando carregador...';
+    stopRequestedAt=Date.now();
+    $('stopChargeButton').disabled=true;
+    $('stopChargeButton').textContent='Aguardando carregador...';
 
 
   } catch (err) {
 
-    alert(
-      err.message ||
-      'Erro ao encerrar a recarga.'
-    );
+    setMessage($('liveConnectionMessage'),'warning','Não foi possível confirmar o encerramento. Acompanhe a recarga antes de tentar novamente.');
+    await refreshSession();
 
-    setButtonLoading(
-      $('stopChargeButton'),
-      false,
-      '■ Encerrar recarga',
-      'Finalizando...'
-    );
-  }
+    $('stopChargeButton').disabled=true;
+    $('stopChargeButton').textContent='Verificando encerramento...';
+  } finally {stopRequestRunning=false;}
 }
 
 
 async function startCharging() {
-
+  if(startRequestRunning)return;
+  if(!hasConnector()||accountOnly||!customerToken){showError('Selecione um carregador','Entre na sua conta e selecione o carregador correto antes de iniciar.');return;}
+  startRequestRunning=true;
   setButtonLoading(
     $('startButton'),
     true,
@@ -4536,9 +4461,10 @@ async function startCharging() {
       !body.success
     ) {
 
-      handleStartError(
-        body
-      );
+      if(response.status===401||body.code==='authorization_already_exists'||response.status>=500){
+        await restoreCustomerAccount();return;
+      }
+      handleStartError(body);
 
       return;
     }
@@ -4556,6 +4482,7 @@ async function startCharging() {
 // RESETAR BOTÃO DE PARADA PARA A NOVA RECARGA
 // ============================================================
 
+stopRequestedAt=0;
 const stopButton =
   $('stopChargeButton');
 
@@ -4587,14 +4514,11 @@ if (stopButton) {
 
   } catch (err) {
 
-    showError(
-      'Falha ao liberar',
-      err.message ||
-      'Não foi possível iniciar a recarga.'
-    );
+    await restoreCustomerAccount();
+    if(currentScreenName==='ready')setMessage($('financialInfo'),'warning','Não foi possível confirmar o início. Confira a recarga antes de tentar novamente.');
 
   } finally {
-
+    startRequestRunning=false;
     setButtonLoading(
       $('startButton'),
       false,
@@ -4709,17 +4633,15 @@ function handleStartError(
 // ACOMPANHAMENTO
 // ============================================================
 
-function startPolling() {
-
+function startPolling(){
   stopPolling();
-
-  refreshSession();
-
-  pollTimer =
-    setInterval(
-      refreshSession,
-      POLL_INTERVAL_MS
-    );
+  const generation=sessionPollGeneration;
+  async function tick(){
+    if(generation!==sessionPollGeneration)return;
+    if(!document.hidden)await refreshSession();
+    if(generation===sessionPollGeneration&&authorizationId)pollTimer=setTimeout(tick,document.hidden?30000:POLL_INTERVAL_MS);
+  }
+  void tick();
 }
 
 
@@ -4729,9 +4651,7 @@ function stopPolling() {
 
   if (pollTimer) {
 
-    clearInterval(
-      pollTimer
-    );
+    clearTimeout(pollTimer);
 
     pollTimer =
       null;
@@ -4777,15 +4697,14 @@ async function refreshSession() {
       !body.success
     ) {
 
-      console.error(
-        'Session:',
-        body
-      );
-
+      const msg=$((currentScreenName==='waiting')?'waitingConnectionMessage':'liveConnectionMessage');
+      setMessage(msg,'warning',response.status===401?'Sua sessão expirou. Entre novamente para acompanhar a recarga.':'Conexão indisponível. Estamos tentando recuperar sua recarga.');
+      if(response.status===401){stopPolling();await restoreCustomerAccount();}
       return;
     }
 
 
+    clearMessage($('waitingConnectionMessage'));clearMessage($('liveConnectionMessage'));
     if (
       body.phase ===
       'waiting_start'
@@ -4868,10 +4787,7 @@ async function refreshSession() {
 
   } catch (err) {
 
-    console.error(
-      'POLL ERROR:',
-      err
-    );
+    if(requestedAuthorization===authorizationId&&generation===sessionPollGeneration)setMessage($(currentScreenName==='waiting'?'waitingConnectionMessage':'liveConnectionMessage'),'warning','Conexão temporariamente indisponível. Sua recarga continua sendo acompanhada.');
   } finally {
     sessionRefreshRunning = false;
   }
@@ -4882,6 +4798,11 @@ async function refreshSession() {
 // RENDER CARREGANDO
 // ============================================================
 
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return;
+  if(authorizationId&&['waiting','charging'].includes(currentScreenName))startPolling();
+  if(customerToken&&customerIsPrepaid()&&['account','ready','charging'].includes(currentScreenName))void loadWallet(true);
+});
 function renderCharging(
   session
 ) {
@@ -4891,7 +4812,7 @@ function renderCharging(
 );
   renderWallet();
   // Refresh while charging without overlapping the checkout polling requests.
-  if(customerIsPrepaid() && !liveWalletRefreshRunning && !walletPollTimer && Date.now()-lastLiveWalletRefresh>=10000){
+  if(customerIsPrepaid() && !liveWalletRefreshRunning && !walletPollTimer && Date.now()-lastLiveWalletRefresh>=20000){
     lastLiveWalletRefresh=Date.now();liveWalletRefreshRunning=true;
     void loadWallet(true).finally(()=>{liveWalletRefreshRunning=false;});
   }
@@ -4913,11 +4834,9 @@ const stopButton =
 
 if (stopButton) {
 
-  stopButton.disabled =
-    false;
-
-  stopButton.textContent =
-    '■ Encerrar recarga';
+  const awaitingStop=stopRequestRunning||Boolean(stopRequestedAt&&Date.now()-stopRequestedAt<30000);
+  stopButton.disabled=awaitingStop;
+  stopButton.textContent=awaitingStop?'Aguardando carregador...':'■ Encerrar recarga';
 
   stopButton.classList
     .remove(
@@ -5225,6 +5144,7 @@ function showError(
 // ============================================================
 
 function storageKey() {
+  if(!hasConnector())return null;
   return (
     'andreao_charge_' +
     chargePoint +
@@ -5237,7 +5157,7 @@ function storageKey() {
 function saveActiveAuthorization(
   id
 ) {
-
+  if(!hasConnector())return;
   try {
 
     localStorage.setItem(
@@ -5250,7 +5170,7 @@ function saveActiveAuthorization(
 
 
 function getActiveAuthorization() {
-
+  if(!hasConnector())return null;
   try {
 
     return localStorage.getItem(
@@ -5265,7 +5185,7 @@ function getActiveAuthorization() {
 
 
 function clearActiveAuthorization() {
-
+  if(!hasConnector())return;
   try {
 
     localStorage.removeItem(
@@ -5299,9 +5219,7 @@ if (newChargeButton) {
       lastSessionData =
         null;
 
-      showScreen(
-        'identify'
-      );
+      void returnToAccount();
     }
   );
 }
@@ -5312,138 +5230,304 @@ if (newChargeButton) {
 // INICIALIZAÇÃO
 // ============================================================
 
-async function bootstrap() {
+async function bootstrapLegacy(){
+  if(qrWasSpecified&&!hasConnector()){showScreen('invalid');return;}
+  if(hasConnector())await loadConnector();
+  showScreen('identify');
+  if(getActiveAuthorization())setMessage($('identifyMessage'),'warning','Entre na sua conta para recuperar a recarga.');
+}
 
-  if (
-    !chargePoint ||
-    !Number.isInteger(
-      connectorId
-    ) ||
-    connectorId <= 0
-  ) {
+function readCustomerLogin() {
+  for (const storageName of ['sessionStorage','localStorage']) {
+    try {
+      const storage = window[storageName];
+      const value = JSON.parse(storage.getItem(CUSTOMER_LOGIN_KEY) || 'null');
+      if (value && typeof value.token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value.token) && Date.parse(value.expires_at) > Date.now()) return value;
+      storage.removeItem(CUSTOMER_LOGIN_KEY);
+    } catch {}
+  }
+  return null;
+}
 
-    showScreen(
-      'invalid'
-    );
+function clearCustomerLoginStorage() {
+  for (const storageName of ['sessionStorage','localStorage']) {
+    try { window[storageName].removeItem(CUSTOMER_LOGIN_KEY); } catch {}
+  }
+}
 
+function saveCustomerLogin(remember) {
+  clearCustomerLoginStorage();
+  try {
+    window[remember ? 'localStorage' : 'sessionStorage'].setItem(CUSTOMER_LOGIN_KEY, JSON.stringify({
+      token:customerToken, expires_at:customerSessionExpiresAt
+    }));
+  } catch {}
+}
+
+function forgetCustomerAccount() {
+  walletReadGeneration++;walletRead=null;
+  accountRequestGeneration++;
+  $('accountHistoryList').replaceChildren();$('accountHistoryList').hidden=true;
+  sharedCheckout.clear();
+  resetRentalPortal();
+  stopPolling();
+  stopWalletPolling();
+  clearCustomerLoginStorage();
+  clearActiveAuthorization();
+  customerToken = '';
+  customerSessionExpiresAt = '';
+  currentCustomer = null;
+  currentCpf = '';
+  currentPlate = '';
+  currentVehicles = [];
+  pendingCharges = [];
+  pendingBatches = [];
+  currentWallet = null;
+  currentWalletTopupId = null;
+  authorizationId = null;
+  lastSessionData = null;
+  $('cpf').value = '';
+  $('pin').value = '';
+  renderWallet();
+  $('retryCustomerSession').classList.add('hidden');
+  showScreen('identify');
+}
+
+async function enterCustomerAccount(body, chooseVehicle = false) {
+  currentCustomer = body.customer || null;
+  currentCpf = normalizeCpf(currentCustomer?.cpf || '');
+  currentVehicles = Array.isArray(body.vehicles) ? body.vehicles : [];
+  currentPlate = '';
+  if (!currentCustomer || currentCpf.length !== 11) throw new Error('Cadastro indisponível.');
+  sharedCheckout.clear();
+  void sharedCheckout.load();
+  resetRentalPortal();
+  void loadRentalPortal();
+  if(body.active_session){
+    if(customerIsPrepaid())void loadWallet(true);
+    if(resumeActiveSession(body.active_session))return;
+  }
+  if (customerIsPrepaid()) await loadWallet(true);
+  else { currentWallet = null; renderWallet(); }
+  clearActiveAuthorization();
+  authorizationId = null;
+  lastSessionData = null;
+  if(accountOnly||!hasConnector()||chooseVehicle){
+    showAccountHome();
+    if(!(await loadPendingCharges({navigate:false})))setMessage($('accountStatus'),'warning','Não foi possível atualizar as pendências. Tente atualizar sua conta.');
     return;
   }
+  if (!(await loadPendingCharges()) || pendingCharges.length) return;
+  await continueAfterPending();
+}
 
-
-  await loadConnector();
-
-
-  /*
-   * Se o cliente recarregou a página
-   * durante uma carga, retomamos
-   * automaticamente.
-   */
-
- const savedAuthorization =
-  getActiveAuthorization();
-
-if (savedAuthorization) {
-
-  authorizationId =
-    savedAuthorization;
-
+async function restoreCustomerAccount(chooseVehicle = false) {
+  if (customerRestoreRunning) return;
+  const stored = customerToken ? {token:customerToken,expires_at:customerSessionExpiresAt} : readCustomerLogin();
+  if (!stored) return bootstrapLegacy();
+  customerRestoreRunning = true;
+  customerToken = stored.token;
+  customerSessionExpiresAt = stored.expires_at;
+  const loginButton = $('identifyButton');
+  const retryButton = $('retryCustomerSession');
+  loginButton.disabled = true;
+  retryButton.disabled = true;
   try {
-
-    const response =
-      await fetch(
-       API_BASE +
-'/api/public/charging/session?authorization_id=' +
-        encodeURIComponent(
-          authorizationId
-        )
-      );
-
-    const body =
-      await response
-        .json()
-        .catch(
-          () => ({})
-        );
-
-    /*
-     * Autorização não existe mais
-     * ou não pode ser recuperada.
-     */
-    if (
-      !response.ok ||
-      !body?.success
-    ) {
-
-      clearActiveAuthorization();
-
-      authorizationId =
-        null;
-
-    } else {
-
-      const phase =
-        String(
-          body.phase ||
-          ''
-        )
-          .trim()
-          .toLowerCase();
-
-      /*
-       * Só retomamos automaticamente
-       * quando existe uma situação
-       * real que ainda deve acompanhar.
-       */
-            if (
-        phase === 'waiting_start' ||
-        phase === 'charging' ||
-        phase === 'finished'
-      ) {
-
-        showScreen(
-          phase === 'waiting_start'
-            ? 'waiting'
-            : phase === 'charging'
-              ? 'charging'
-              : 'finished'
-        );
-
-        startPolling();
-
-        return;
-      }
-
-      /*
-       * Se ficou em waiting/pending
-       * de uma tentativa antiga,
-       * limpamos para impedir loop.
-       */
-      clearActiveAuthorization();
-
-      authorizationId =
-        null;
+    const savedAuthorization = getActiveAuthorization();
+    const path = '/api/public/customers/session' + (savedAuthorization ? '?authorization_id=' + encodeURIComponent(savedAuthorization) : '');
+    const {response,body} = await api(path,{headers:{authorization:'Bearer ' + customerToken},cache:'no-store'});
+    if (response.status === 401 || response.status === 403) {
+      forgetCustomerAccount();
+      setMessage($('identifyMessage'),'warning',body.message || 'Entre novamente na sua conta.');
+      return;
     }
-
+    if (!response.ok || !body.success) throw new Error(body.message || 'Não foi possível recuperar sua conta.');
+    customerSessionExpiresAt = String(body.expires_at || stored.expires_at);
+    retryButton.classList.add('hidden');
+    await enterCustomerAccount(body,chooseVehicle);
   } catch (err) {
-
-    console.error(
-      'ERRO AO RECUPERAR AUTORIZAÇÃO:',
-      err
-    );
-
-    clearActiveAuthorization();
-
-    authorizationId =
-      null;
+    showScreen('identify');
+    setMessage($('identifyMessage'),'warning','Não foi possível recuperar sua conta agora. Tente novamente; sua sessão não foi apagada.');
+    retryButton.classList.remove('hidden');
+  } finally {
+    customerRestoreRunning = false;
+    loginButton.disabled = false;
+    retryButton.disabled = false;
   }
 }
 
-
-  showScreen(
-    'identify'
-  );
+async function returnToAccount() {
+  if (!customerToken && !readCustomerLogin()) { showScreen('identify'); return; }
+  accountOnly=true;
+  await restoreCustomerAccount(true);
 }
 
+function renderRentalPortalAccess(){
+  const visible=Boolean(customerToken&&currentCustomer&&rentalPortalAvailable&&!['identify','invalid','register','approval','waiting','charging'].includes(currentScreenName));
+  $('customerRentalPortal').classList.toggle('hidden',!visible||currentScreenName==='account'&&!rentalPortalOpen);
+  $('accountRental').hidden=!rentalPortalAvailable;
+  $('customerRentalContents').classList.toggle('hidden',!rentalPortalOpen);
+  $('customerRentalToggle').setAttribute('aria-expanded',String(rentalPortalOpen));
+  $('customerRentalToggle').textContent=rentalPortalOpen?'Fechar meus aluguéis':'Meus aluguéis';
+}
+function resetRentalPortal(){
+  rentalPortalGeneration++;
+  rentalPortalAvailable=false;
+  rentalPortalOpen=false;
+  $('customerRentalData').replaceChildren();
+  renderRentalPortalAccess();
+}
+function renderRentalContracts(contracts){
+  const target=$('customerRentalData');
+  target.replaceChildren();
+  const add=(parent,tag,label)=>{const el=document.createElement(tag);el.textContent=label;parent.append(el);return el;};
+  for(const contract of contracts){
+    const section=document.createElement('div');
+    section.style.cssText='padding:12px 0;border-bottom:1px solid rgba(255,255,255,.15)';
+    add(section,'h3',[contract.car||'Veículo',contract.plate].filter(Boolean).join(' • '));
+    add(section,'p','Diária contratada: '+money(contract.daily_value));
+    add(section,'p','Hoje: '+money(contract.today_cents/100));
+    add(section,'p','Vencidas: '+money(contract.overdue_cents/100));
+    add(section,'strong','Total em aberto: '+money(contract.total_cents/100));
+    if(contract.days?.length){
+      const details=document.createElement('details');
+      add(details,'summary','Selecionar '+contract.days.length+' diária(s) em aberto');
+      const all=document.createElement('button');all.type='button';all.className='btn secondary';all.textContent='Selecionar todas';details.append(all);
+      const checks=[];
+      const selectedTotal=add(details,'p','Total selecionado: '+money(0));
+      const previewButton=document.createElement('button');previewButton.type='button';previewButton.className='btn';previewButton.textContent='Conferir valor';previewButton.disabled=true;
+      const feedback=add(details,'p','');feedback.setAttribute('role','status');
+      const update=()=>{const chosen=checks.filter(x=>x.input.checked);selectedTotal.textContent='Total selecionado: '+money(chosen.reduce((s,x)=>s+x.cents,0)/100);previewButton.disabled=!chosen.length;feedback.textContent='';};
+      for(const d of contract.days){
+        const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:8px;padding:10px 0';
+        const input=document.createElement('input');input.type='checkbox';input.style.width='auto';input.disabled=Boolean(d.review||d.existing_checkout);input.value=d.day;
+        label.append(input,document.createTextNode(d.day.split('-').reverse().join('/')+' — '+money(d.balance_cents/100)+(d.review?' • Em conferência':d.existing_checkout?' • Cobrança anterior':'')));
+        details.append(label);checks.push({input,cents:d.balance_cents});input.addEventListener('change',update);
+        if(d.legacy_checkout_url){
+          try{
+            const u=new URL(d.legacy_checkout_url);
+            if(u.protocol==='https:'&&u.hostname==='checkout.infinitepay.io'&&!u.port&&!u.username&&!u.password){
+              const link=document.createElement('a');link.className='btn secondary';link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Pagar cobrança anterior (InfinitePay)';details.append(link);
+            }
+          }catch{}
+        }else if(d.existing_checkout)add(details,'p','Cobrança anterior em conferência. Procure o atendimento antes de pagar novamente.');
+      }
+      all.onclick=()=>{const eligible=checks.filter(x=>!x.input.disabled);const select=eligible.some(x=>!x.input.checked);for(const x of eligible)x.input.checked=select;update();};
+      previewButton.onclick=async()=>{
+        const token=customerToken,generation=rentalPortalGeneration;
+        const dates=checks.filter(x=>x.input.checked).map(x=>x.input.value);
+        if(!dates.length||!contract.contract_ref)return;
+        previewButton.disabled=true;all.disabled=true;for(const x of checks)x.input.disabled=true;
+        feedback.textContent='Conferindo as diárias no sistema...';
+        try{
+          const {response,body}=await api('/api/public/customers/rentals/preview',{method:'POST',headers:{authorization:'Bearer '+token},body:JSON.stringify({contract_ref:contract.contract_ref,mode:'selected',dates})});
+          if(token!==customerToken||generation!==rentalPortalGeneration||!feedback.isConnected)return;
+          if(!response.ok||!body.success)throw new Error(body.message||'Não foi possível conferir as diárias.');
+          if(body.selection_eligible===true&&!body.review_required&&!body.existing_checkout){
+            if(await sharedCheckout.open('rental',{contract_ref:contract.contract_ref,mode:'selected',dates,amount_cents:Number(body.total_cents)}))return;
+          }
+          feedback.textContent='Valor confirmado: '+money(body.total_cents/100)+(body.review_required?' • Recebimento em conferência.':body.existing_checkout?' • Já existe cobrança para uma ou mais datas.':' • A emissão de Pix ainda não está disponível.');
+        }catch(err){if(token===customerToken&&generation===rentalPortalGeneration&&feedback.isConnected)feedback.textContent=err.message||'Tente novamente.';}
+        finally{if(feedback.isConnected){all.disabled=false;for(let i=0;i<checks.length;i++)checks[i].input.disabled=Boolean(contract.days[i].review||contract.days[i].existing_checkout);previewButton.disabled=!checks.some(x=>x.input.checked);}}
+      };
+      details.append(previewButton,feedback);section.append(details);
+    }else add(section,'p','Nenhuma diária em aberto.');
+    target.append(section);
+  }
+}
+async function loadRentalPortal(){
+  const token=customerToken, generation=++rentalPortalGeneration;
+  if(!token)return;
+  const refresh=$('customerRentalRefresh');
+  refresh.disabled=true;
+  $('customerRentalData').textContent='Consultando suas diárias...';
+  try{
+    const {response,body}=await api('/api/public/customers/rentals',{headers:{authorization:'Bearer '+token},cache:'no-store'});
+    if(generation!==rentalPortalGeneration||token!==customerToken)return;
+    if(!response.ok||!body.success)throw new Error('Consulta indisponível.');
+    const contracts=Array.isArray(body.contracts)?body.contracts:[];
+    rentalPortalAvailable=contracts.length>0;
+    if(!rentalPortalAvailable)rentalPortalOpen=false;
+    renderRentalContracts(contracts);
+  }catch(err){
+    if(generation!==rentalPortalGeneration||token!==customerToken)return;
+    if(rentalPortalAvailable) $('customerRentalData').textContent='Não foi possível atualizar as diárias. Tente novamente.';
+  }finally{
+    if(generation===rentalPortalGeneration){refresh.disabled=false;renderRentalPortalAccess();}
+  }
+}
+$('customerRentalToggle').addEventListener('click',()=>{rentalPortalOpen=!rentalPortalOpen;renderRentalPortalAccess();if(rentalPortalOpen)void loadRentalPortal();});
+$('customerRentalRefresh').addEventListener('click',()=>void loadRentalPortal());
+
+$('retryCustomerSession').addEventListener('click', () => void restoreCustomerAccount());
+$('customerLogoutButton').addEventListener('click', async () => {
+  if (['charging','waiting'].includes(currentScreenName)) return;
+  const button = $('customerLogoutButton');
+  button.disabled = true;
+  try {
+    const {response,body} = await api('/api/public/customers/logout',{method:'POST',headers:{authorization:'Bearer ' + customerToken}});
+    if (!response.ok || !body.success) throw new Error(body.message || 'Não foi possível sair.');
+    forgetCustomerAccount();
+  } catch (err) {
+    setMessage($('customerAccountMessage'),'error',err.message || 'Tente novamente.');
+  } finally { button.disabled = false; }
+});
+
+function renderAccountSummary(){
+  const first=String(currentCustomer?.name||'').trim().split(/\s+/)[0];
+  $('accountGreeting').textContent=first?'Olá, '+first:'Minha conta';
+  const n=pendingCharges.length;
+  $('accountPending').textContent=n?'Recargas pendentes ('+n+')':'Minhas recargas pendentes';
+  $('accountRental').hidden=!rentalPortalAvailable;
+}
+function showAccountHome(){
+  accountOnly=true;
+  renderAccountSummary();
+  showScreen('account');
+}
+$('accountStartCharge').addEventListener('click',()=>{
+  // The existing chooser keeps the verified site locations and disabled 7 kW hidden.
+  // The same-origin session will be restored on the selected charger page.
+  window.location.href='index.html';
+});
+$('accountPending').addEventListener('click',async()=>{
+  accountOnly=true;showScreen('pending');
+  if(await loadPendingCharges({navigate:false})&&!pendingCharges.length)setMessage($('pendingChargesMessage'),'success','Nenhuma recarga pendente.');
+});
+$('accountRefresh').addEventListener('click',()=>void returnToAccount());
+$('accountRental').addEventListener('click',()=>{
+  rentalPortalOpen=true;renderRentalPortalAccess();void loadRentalPortal();
+  $('customerRentalPortal').scrollIntoView({behavior:'smooth',block:'start'});
+});
+$('accountHistory').addEventListener('click',async()=>{
+  const target=$('accountHistoryList'),g=++accountRequestGeneration,t=customerToken;
+  if(!target.hidden){target.hidden=true;target.replaceChildren();return;}
+  target.hidden=false;target.textContent='Carregando histórico...';
+  try{
+    const {response,body}=await api('/api/public/customers/charging-history',{headers:{authorization:'Bearer '+t},cache:'no-store'});
+    if(g!==accountRequestGeneration||t!==customerToken||target.hidden)return;
+    if(!response.ok||!body.success)throw Error(body.message||'Histórico indisponível.');
+    target.replaceChildren();
+    for(const item of body.sessions||[]){
+      const p=document.createElement('p');
+      p.textContent=(item.charge_point_name||'Recarga')+' • '+(item.started_at?new Date(item.started_at).toLocaleString('pt-BR'):'—')+' • '+Number(item.energy_kwh||0).toFixed(2)+' kWh • '+money(item.total_amount)+' • '+(item.payment_status==='paid'?'Paga':item.payment_status==='not_required'?'Sem cobrança':'Em aberto ou conferência');
+      target.append(p);
+    }
+    if(!target.childNodes.length)target.textContent='Nenhuma recarga finalizada.';
+  }catch(err){if(g===accountRequestGeneration&&t===customerToken)target.textContent=err.message||'Não foi possível carregar o histórico.';}
+});
+async function bootstrap() {
+  if(qrWasSpecified&&!hasConnector())return bootstrapLegacy();
+  if(!readCustomerLogin())return bootstrapLegacy();
+  if(hasConnector())await loadConnector();
+  await restoreCustomerAccount();
+}
+
+const sharedCheckout=globalThis.AndreaoCheckout.init({api,token:()=>customerToken,onPaid:async order=>{
+  if(order.kind==='wallet')await loadWallet(true);
+  if(order.kind==='rental')await loadRentalPortal();
+  if(order.kind==='charge')await loadPendingCharges();
+}});
 
 bootstrap();
 </script>

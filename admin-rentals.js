@@ -273,5 +273,50 @@
     catch(e){get('rentalBillingError').textContent=e.message;}finally{busy=false;}
   }
   async function retry(id){try{await api('invoices/'+encodeURIComponent(id)+'/retry','POST',{});await open();}catch(e){alert(e.message);}}
-  root.AndreaoRentals={init(options){o=options;},open,configure,saveSettings,saveDriver,retry,saveReminder,details,changeDetail,renderAlert,arrears,selectDate,selectMonth,previewSettlement,backSettlement,approveSettlement,invalidate(){snapshot=null;},buildLedger};
+  let customerLinkVersion=0;
+  async function customerLink(id){
+    const version=++customerLinkVersion;
+    const d=o.drivers().find(d=>d.id===id);if(!d)return;
+    o.modal('Conta do motorista', '<p>Motorista: <b>'+o.esc(d.name)+'</b> — '+o.esc(d.plate)+'</p><div id="rentalCustomerLink">Consultando vínculo...</div>');
+    const target=get('rentalCustomerLink');if(!target)return;
+    const current=()=>version===customerLinkVersion&&target.isConnected;
+    const route='drivers/'+encodeURIComponent(id)+'/customer-link';
+    try{
+      const data=await api(route);if(!current())return;
+      if(data.link){
+        target.innerHTML='<p>Cliente vinculado: <b>'+o.esc(data.customer?.name||'Cadastro indisponível')+'</b><br>CPF: '+o.esc(data.customer?.cpf||'—')+'</p><p>O cliente pode consultar as diárias pelo próprio login.</p><button class="btn danger" id="unlinkRentalCustomer" type="button">Desvincular conta</button><p id="rentalLinkStatus" role="status"></p>';
+        get('unlinkRentalCustomer').onclick=async()=>{
+          if(!confirm('Remover o acesso deste cliente a todas as diárias deste contrato? Os pagamentos serão preservados.'))return;
+          const b=get('unlinkRentalCustomer');b.disabled=true;
+          try{await api(route,'DELETE',{link_id:data.link.id,confirm:true});if(current())await customerLink(id);}
+          catch(e){if(current())get('rentalLinkStatus').textContent=e.message;}finally{b.disabled=false;}
+        };
+        return;
+      }
+      target.innerHTML='<p>Busque a conta existente pelo CPF. Confira a identidade antes de vincular; o cliente terá acesso ao histórico deste contrato.</p><label for="rentalCustomerCpf">CPF do cliente</label><input id="rentalCustomerCpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00"><button class="btn secondary" id="findRentalCustomer" type="button">Buscar cliente</button><div id="rentalLinkCandidate"></div><p id="rentalLinkStatus" role="status"></p>';
+      get('findRentalCustomer').onclick=async()=>{
+        const button=get('findRentalCustomer'),cpf=get('rentalCustomerCpf').value.replace(/\D/g,'');
+        const status=get('rentalLinkStatus'),candidate=get('rentalLinkCandidate');
+        candidate.replaceChildren();status.textContent='';
+        if(cpf.length!==11){status.textContent='Informe o CPF completo.';return;}
+        button.disabled=true;
+        try{
+          const found=await api(route+'?'+new URLSearchParams({cpf}));if(!current())return;
+          if(found.link){await customerLink(id);return;}
+          const person=found.candidate;
+          if(!person){status.textContent='Cliente não encontrado. Cadastre-o primeiro pelo fluxo normal.';return;}
+          const p=document.createElement('p');p.textContent=person.name+' • CPF '+person.cpf;candidate.append(p);
+          if(person.blocked||person.approval_status!=='approved'){status.textContent='O cliente precisa estar aprovado e desbloqueado.';return;}
+          const link=document.createElement('button');link.className='btn';link.type='button';link.textContent='Confirmar vínculo';candidate.append(link);
+          link.onclick=async()=>{
+            if(!confirm('Vincular '+person.name+' ao contrato de '+d.name+'? Confira se é a mesma pessoa.'))return;
+            link.disabled=true;
+            try{await api(route,'POST',{customer_id:person.id,confirm:true});if(current())await customerLink(id);}
+            catch(e){if(current())status.textContent=e.message;}finally{link.disabled=false;}
+          };
+        }catch(e){if(current())status.textContent=e.message;}finally{button.disabled=false;}
+      };
+    }catch(e){if(current())target.textContent=e.message;}
+  }
+  root.AndreaoRentals={init(options){o=options;},open,configure,customerLink,saveSettings,saveDriver,retry,saveReminder,details,changeDetail,renderAlert,arrears,selectDate,selectMonth,previewSettlement,backSettlement,approveSettlement,invalidate(){snapshot=null;},buildLedger};
 })(globalThis);
