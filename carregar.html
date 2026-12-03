@@ -1485,6 +1485,7 @@ input:focus{
     class="card hidden"
     id="screenWaiting"
   >
+    <div id="waitingConnectionMessage" class="hidden" role="status"></div>
 
     <div class="waiting">
 
@@ -1526,6 +1527,7 @@ input:focus{
     class="card hidden"
     id="screenCharging"
   >
+    <div id="liveConnectionMessage" class="hidden" role="status"></div>
 
     <div class="status-head">
 
@@ -1966,6 +1968,7 @@ let pendingBatches = [];
 let authorizationId = null;
 let pollTimer = null;
 let sessionRefreshRunning = false;
+let startRequestRunning=false,stopRequestRunning=false;
 let sessionPollGeneration = 0;
 let lastSessionData = null;
 
@@ -2182,6 +2185,7 @@ async function api(
   path,
   options = {}
 ) {
+  const privateCharging=/^\/api\/public\/charging\/(check-customer|start|stop|session|cancel-start)(?:\?|$)/.test(path);
   const response =
     await fetch(
       API_BASE + path,
@@ -2192,7 +2196,8 @@ async function api(
           'content-type':
             'application/json',
 
-          ...(options.headers || {})
+          ...(options.headers || {}),
+          ...(privateCharging&&customerToken?{authorization:'Bearer '+customerToken}:{})
         }
       }
     );
@@ -3964,7 +3969,6 @@ $('identifyForm')
         customerToken = String(body.token || '');
         customerSessionExpiresAt = String(body.expires_at || '');
         if (!customerToken) throw new Error('Sessão inválida.');
-        clearActiveAuthorization();
         saveCustomerLogin($('rememberCustomer').checked);
         $('pin').value = '';
         $('retryCustomerSession').classList.add('hidden');
@@ -4273,134 +4277,13 @@ if (
         }
 
 
-      if (
-  body.approval_status ===
-  'approved'
-) {
-
-  const {
-    response:
-      checkResponse,
-    body:
-      checkBody
-  } =
-    await api(
-      '/api/public/charging/check-customer',
-      {
-        method:'POST',
-
-        body:
-          JSON.stringify({
-            cpf:
-              currentCpf,
-
-            plate:
-              currentPlate
-          })
+      if(body.approval_status==='approved'){
+        $('cpf').value=currentCpf;
+        $('pin').value='';
+        showScreen('identify');
+        setMessage($('identifyMessage'),'success','Cadastro aprovado! Entre com seu CPF e PIN para continuar.');
+        return;
       }
-    );
-
-
-  if (
-    !checkResponse.ok ||
-    !checkBody.success
-  ) {
-    throw new Error(
-      checkBody.message ||
-      'Cadastro criado, mas não foi possível validar a liberação.'
-    );
-  }
-
-
-  if (
-    checkBody.blocked
-  ) {
-
-    showError(
-      'Cadastro bloqueado',
-      'Seu cadastro está bloqueado para novos carregamentos. Procure o atendimento.'
-    );
-
-    return;
-  }
-
-
-  if (
-    !checkBody.vehicle_registered
-  ) {
-
-    showError(
-      'Veículo não cadastrado',
-      'A placa informada não está vinculada ao seu cadastro.'
-    );
-
-    return;
-  }
-
-
-  if (
-    checkBody.vehicle_active ===
-    false
-  ) {
-
-    showError(
-      'Veículo indisponível',
-      'Este veículo está desativado no cadastro.'
-    );
-
-    return;
-  }
-
-
-  if (
-    checkBody.allowed_by_limits ===
-    false
-  ) {
-
-    if (
-      checkBody.limit_reason ===
-      'pending_charges_limit'
-    ) {
-
-      showError(
-        'Pagamento pendente',
-        'Você atingiu seu limite de recargas pendentes. Quite o pagamento antes de iniciar uma nova recarga.'
-      );
-
-      return;
-    }
-
-
-    if (
-      checkBody.limit_reason ===
-      'pending_amount_limit'
-    ) {
-
-      showError(
-        'Limite de crédito atingido',
-        'Você atingiu seu limite financeiro para novas recargas.'
-      );
-
-      return;
-    }
-
-
-    showError(
-      'Recarga não liberada',
-      'Seu limite para novas recargas foi atingido.'
-    );
-
-    return;
-  }
-
-
-  prepareReadyScreen(
-    checkBody
-  );
-
-  return;
-}
-
 
 showScreen(
   'approval'
@@ -4445,7 +4328,7 @@ $('startButton')
 
 
 async function stopCharging() {
-
+  if(stopRequestRunning)return;
   if (!authorizationId) {
     return;
   }
@@ -4460,6 +4343,7 @@ async function stopCharging() {
     return;
   }
 
+  stopRequestRunning=true;
   setButtonLoading(
     $('stopChargeButton'),
     true,
@@ -4511,10 +4395,8 @@ async function stopCharging() {
 
   } catch (err) {
 
-    alert(
-      err.message ||
-      'Erro ao encerrar a recarga.'
-    );
+    setMessage($('liveConnectionMessage'),'warning','Não foi possível confirmar o encerramento. Acompanhe a recarga antes de tentar novamente.');
+    await refreshSession();
 
     setButtonLoading(
       $('stopChargeButton'),
@@ -4522,12 +4404,14 @@ async function stopCharging() {
       '■ Encerrar recarga',
       'Finalizando...'
     );
-  }
+  } finally {stopRequestRunning=false;}
 }
 
 
 async function startCharging() {
+  if(startRequestRunning)return;
   if(!hasConnector()||accountOnly||!customerToken){showError('Selecione um carregador','Entre na sua conta e selecione o carregador correto antes de iniciar.');return;}
+  startRequestRunning=true;
   setButtonLoading(
     $('startButton'),
     true,
@@ -4570,9 +4454,10 @@ async function startCharging() {
       !body.success
     ) {
 
-      handleStartError(
-        body
-      );
+      if(response.status===401||body.code==='authorization_already_exists'||response.status>=500){
+        await restoreCustomerAccount();return;
+      }
+      handleStartError(body);
 
       return;
     }
@@ -4621,14 +4506,11 @@ if (stopButton) {
 
   } catch (err) {
 
-    showError(
-      'Falha ao liberar',
-      err.message ||
-      'Não foi possível iniciar a recarga.'
-    );
+    await restoreCustomerAccount();
+    if(currentScreenName==='ready')setMessage($('financialInfo'),'warning','Não foi possível confirmar o início. Confira a recarga antes de tentar novamente.');
 
   } finally {
-
+    startRequestRunning=false;
     setButtonLoading(
       $('startButton'),
       false,
@@ -4811,15 +4693,14 @@ async function refreshSession() {
       !body.success
     ) {
 
-      console.error(
-        'Session:',
-        body
-      );
-
+      const msg=$((currentScreenName==='waiting')?'waitingConnectionMessage':'liveConnectionMessage');
+      setMessage(msg,'warning',response.status===401?'Sua sessão expirou. Entre novamente para acompanhar a recarga.':'Conexão indisponível. Estamos tentando recuperar sua recarga.');
+      if(response.status===401){stopPolling();await restoreCustomerAccount();}
       return;
     }
 
 
+    clearMessage($('waitingConnectionMessage'));clearMessage($('liveConnectionMessage'));
     if (
       body.phase ===
       'waiting_start'
@@ -4902,10 +4783,7 @@ async function refreshSession() {
 
   } catch (err) {
 
-    console.error(
-      'POLL ERROR:',
-      err
-    );
+    if(requestedAuthorization===authorizationId&&generation===sessionPollGeneration)setMessage($(currentScreenName==='waiting'?'waitingConnectionMessage':'liveConnectionMessage'),'warning','Conexão temporariamente indisponível. Sua recarga continua sendo acompanhada.');
   } finally {
     sessionRefreshRunning = false;
   }
@@ -5345,136 +5223,12 @@ if (newChargeButton) {
 // INICIALIZAÇÃO
 // ============================================================
 
-async function bootstrapLegacy() {
-
-  if (
-    !chargePoint ||
-    !Number.isInteger(
-      connectorId
-    ) ||
-    connectorId <= 0
-  ) {
-
-    showScreen(qrWasSpecified?'invalid':'identify');
-    return;
-  }
-
-
-  await loadConnector();
-
-
-  /*
-   * Se o cliente recarregou a página
-   * durante uma carga, retomamos
-   * automaticamente.
-   */
-
- const savedAuthorization =
-  getActiveAuthorization();
-
-if (savedAuthorization) {
-
-  authorizationId =
-    savedAuthorization;
-
-  try {
-
-    const response =
-      await fetch(
-       API_BASE +
-'/api/public/charging/session?authorization_id=' +
-        encodeURIComponent(
-          authorizationId
-        )
-      );
-
-    const body =
-      await response
-        .json()
-        .catch(
-          () => ({})
-        );
-
-    /*
-     * Autorização não existe mais
-     * ou não pode ser recuperada.
-     */
-    if (
-      !response.ok ||
-      !body?.success
-    ) {
-
-      if (response.status === 404 || response.status === 400) {
-        clearActiveAuthorization();
-        authorizationId = null;
-      } else {
-        showScreen('identify');
-        setMessage($('identifyMessage'),'warning','Não foi possível recuperar sua recarga agora. Tente novamente.');
-        $('retryCustomerSession').classList.remove('hidden');
-        return;
-      }
-
-    } else {
-
-      const phase =
-        String(
-          body.phase ||
-          ''
-        )
-          .trim()
-          .toLowerCase();
-
-      /*
-       * Só retomamos automaticamente
-       * quando existe uma situação
-       * real que ainda deve acompanhar.
-       */
-            if (
-        phase === 'waiting_start' ||
-        phase === 'charging' ||
-        phase === 'finished'
-      ) {
-
-        showScreen(
-          phase === 'waiting_start'
-            ? 'waiting'
-            : phase === 'charging'
-              ? 'charging'
-              : 'finished'
-        );
-
-        startPolling();
-
-        return;
-      }
-
-      /*
-       * Se ficou em waiting/pending
-       * de uma tentativa antiga,
-       * limpamos para impedir loop.
-       */
-      clearActiveAuthorization();
-
-      authorizationId =
-        null;
-    }
-
-  } catch (err) {
-
-    console.error('ERRO AO RECUPERAR AUTORIZAÇÃO:', err);
-    showScreen('identify');
-    setMessage($('identifyMessage'),'warning','Conexão indisponível. Sua recarga não foi apagada. Tente recuperar novamente.');
-    $('retryCustomerSession').classList.remove('hidden');
-    return;
-  }
+async function bootstrapLegacy(){
+  if(qrWasSpecified&&!hasConnector()){showScreen('invalid');return;}
+  if(hasConnector())await loadConnector();
+  showScreen('identify');
+  if(getActiveAuthorization())setMessage($('identifyMessage'),'warning','Entre na sua conta para recuperar a recarga.');
 }
-
-
-  showScreen(
-    'identify'
-  );
-}
-
 
 function readCustomerLogin() {
   for (const storageName of ['sessionStorage','localStorage']) {
