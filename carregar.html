@@ -5646,8 +5646,6 @@ $('customerLogoutButton').addEventListener('click', async () => {
 function renderAccountSummary(){
   const first=String(currentCustomer?.name||'').trim().split(/\s+/)[0];
   $('accountGreeting').textContent=first?'Olá, '+first:'Minha conta';
-  const n=pendingCharges.length;
-  $('accountPending').textContent=n?'Recargas pendentes ('+n+')':'Minhas recargas pendentes';
   $('accountRental').hidden=!rentalPortalAvailable;
   updateOverview();
 }
