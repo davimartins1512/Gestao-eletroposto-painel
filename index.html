@@ -449,7 +449,7 @@
     .chargerCard>.charger:hover{background:#f3faf5}.chargerIcon{background:#e9f5ed;border:0;color:#167344;width:45px;height:45px;border-radius:11px}
     .chargerInfo strong{font-size:17px;font-weight:750}.power{color:#276746!important;font-weight:700}.chargerInfo span{font-size:13px}
     .availability{display:inline-flex!important;width:fit-content;max-width:100%;padding:4px 8px;border-radius:6px;background:#eef2ef;color:#4f6056!important;line-height:1.4}
-    .availability.free{background:#e8f5eb;color:#17683d!important}.availability.busy{background:#fff0d8;color:#8a510a!important}.availability.offline{background:#f3e8e8;color:#893333!important}
+    .availability.free{background:#e8f5eb;color:#17683d!important}.availability.busy,.availability.preparing{background:#fff0d8;color:#8a510a!important}.availability.offline{background:#f3e8e8;color:#893333!important}
     .chargerMapLink{color:#17683d;background:#fbfdfb;border-top:1px solid var(--line);font-size:13px}.chargerMapLink:hover{background:#e9f5ed;color:#124e2f}
     .help{color:#52665a;margin-top:24px}
     .sheet{background:white;color:var(--text);border-radius:20px}.selected,.locationPanel{background:#f1f7f2;border-color:#dce5de}.selectedIcon,.locationPin{background:#e1f0e5;color:#167344}.locationLabel,.locationAddress{color:var(--text)}.locationMapLink{color:#17683d;background:#fff;border-color:#cbdcd0}
@@ -908,6 +908,8 @@
       }
 
 
+      if (['faulted','unavailable','reserved','unknown'].includes(String(state.status||'').toLowerCase()) || (state.error_code && String(state.error_code).toLowerCase()!=='noerror')) return '● Indisponível';
+
       if (
         String(state.status || '')
           .toLowerCase() === 'preparing' &&
@@ -1005,16 +1007,8 @@
       }
 
 
-      if (
-        String(state.status || '')
-          .toLowerCase() === 'preparing' &&
-        !state.active_session
-      ) {
-        return 'free';
-      }
-
-
       if (['faulted','unavailable','reserved','unknown'].includes(String(state.status||'').toLowerCase()) || (state.error_code && String(state.error_code).toLowerCase()!=='noerror')) return 'offline';
+      if (String(state.status||'').toLowerCase()==='preparing'&&!state.active_session) return 'preparing';
       if (state.busy) {
 
         return 'busy';
