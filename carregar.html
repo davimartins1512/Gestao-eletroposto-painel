@@ -815,7 +815,7 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
       <section class="accountView" id="accountView-wallet" hidden><div class="viewTitle"><h2>Carteira</h2><p>Consulte o saldo e adicione créditos para suas recargas.</p></div><div id="accountWalletSlot"></div><div class="accountSection"><h2>Extrato recente</h2><div id="accountWalletHistory" aria-live="polite" class="recordList">Consultando extrato…</div></div></section>
       <section class="accountView" id="accountView-charges" hidden><div class="viewTitle"><h2>Minhas recargas</h2><p>Consulte suas pendências ou inicie uma nova recarga.</p></div><div class="accountSection"><h2>Pagamentos pendentes</h2><strong id="chargesViewTotal" class="viewAmount">—</strong><p id="chargesViewCount">Consultando pendências…</p><div id="accountPendingSlot"></div><a class="btn secondary accountLink" href="index.html">Escolher carregador</a></div></section>
       <section class="accountView" id="accountView-rental" hidden><div class="viewTitle"><h2>Meus aluguéis</h2><p>Consulte seu veículo, valores e diárias em aberto.</p></div><div id="accountRentalSlot"></div></section>
-      <section class="accountView" id="accountView-debt" hidden><div class="viewTitle"><h2>A pagar</h2><p>Acompanhe suas dívidas anteriores e os abatimentos.</p></div><div class="accountSection"><span class="tileLabel">Saldo devedor</span><strong id="debtBalance" class="viewAmount" style="display:block;margin:8px 0 12px">—</strong><p id="debtStatus" role="status">Consultando...</p><button id="debtRefresh" type="button" class="btn secondary smallRefresh">Atualizar</button><div id="debtPaymentBox" hidden><label for="debtAmount">Quanto deseja abater?</label><input id="debtAmount" inputmode="decimal" placeholder="Ex.: 150,00"><p id="debtRemaining" aria-live="polite"></p><button type="button" class="btn secondary" id="debtFull">Selecionar valor integral</button><button type="button" class="btn" disabled>Pagamento online ainda indisponível</button><p>O pagamento online será liberado após a homologação. Pagamentos por fora devem ser confirmados pelo atendimento.</p></div></div><div class="accountSection"><h2>Movimentações recentes</h2><div id="debtEntries" class="recordList"></div></div></section>
+      <section class="accountView" id="accountView-debt" hidden><div class="viewTitle"><h2>A pagar</h2><p>Acompanhe suas dívidas anteriores e os abatimentos.</p></div><div class="accountSection"><span class="tileLabel">Saldo devedor</span><strong id="debtBalance" class="viewAmount" style="display:block;margin:8px 0 12px">—</strong><p id="debtStatus" role="status">Consultando...</p><button id="debtRefresh" type="button" class="btn secondary smallRefresh">Atualizar</button><div id="debtPaymentBox" hidden><label for="debtAmount">Quanto deseja abater?</label><input id="debtAmount" inputmode="decimal" placeholder="Ex.: 150,00"><p id="debtRemaining" aria-live="polite"></p><button type="button" class="btn secondary" id="debtFull">Selecionar valor integral</button><button type="button" class="btn" id="debtPay" disabled>Pagamento online ainda indisponível</button><p id="debtPaymentHint" role="status">Pagamentos por fora devem ser confirmados pelo atendimento.</p></div></div><div class="accountSection"><h2>Movimentações recentes</h2><div id="debtEntries" class="recordList"></div></div></section>
       <section class="accountView" id="accountView-history" hidden><div class="viewTitle"><h2>Histórico de recargas</h2><p>Consulte as últimas recargas finalizadas na sua conta.</p></div><div class="accountSection"><button id="accountHistory" class="btn secondary smallRefresh" type="button"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 9a8 8 0 0 1 13-4l2 3M4 16l2 3a8 8 0 0 0 13-4"/></svg> Atualizar histórico</button><div id="accountHistoryList" class="recordList" hidden aria-live="polite"></div></div></section>
       <section class="accountView" id="accountView-support" hidden><div class="viewTitle"><h2>Como podemos ajudar?</h2><p>Orientações para resolver os problemas mais comuns.</p></div><div class="accountSection"><details><summary>Como iniciar uma recarga?</summary><p>Conecte o cabo ao veículo, escolha o carregador correto e entre na sua conta. Confirme a placa e inicie a recarga.</p></details><details><summary>O pagamento ainda não apareceu.</summary><p>Consulte os pagamentos em andamento e atualize o saldo ou as pendências. Não gere uma nova cobrança sem conferir a anterior.</p></details><details><summary>O carregador está indisponível.</summary><p>Confira o status na página inicial. Se houver uma recarga ativa na sua conta, retorne à central para acompanhar ou encerrá-la.</p></details><details><summary>Problemas com cadastro ou aluguel.</summary><p>Procure o atendimento do Eletroposto para conferir sua conta e o vínculo do contrato.</p></details><a href="index.html" class="btn secondary accountLink">Ver unidades e localização</a></div></section>
     </div>
@@ -5599,9 +5599,9 @@ function renderRentalContracts(contracts){
     target.append(section);
   }
 }
-let legacyDebtBalance=null,legacyDebtGeneration=0;
+let legacyDebtBalance=null,legacyDebtGeneration=0,legacyDebtOnline=false;
 function resetLegacyDebt(){
- legacyDebtGeneration++;legacyDebtBalance=null;
+ legacyDebtGeneration++;legacyDebtBalance=null;legacyDebtOnline=false;$('debtPay').disabled=true;
  for(const id of ['overviewDebtTile','debtPaymentBox'])$(id).hidden=true;
  document.querySelector('.accountNavButton[data-account-view="debt"]').hidden=true;
  $('debtBalance').textContent=$('overviewDebtAmount').textContent='—';$('debtEntries').replaceChildren();$('debtAmount').value='';$('debtRemaining').textContent='';
@@ -5609,6 +5609,7 @@ function resetLegacyDebt(){
 function debtCents(value){const raw=String(value??'').trim().replace(',','.');if(!/^\d+(\.\d{1,2})?$/.test(raw))return null;const n=Math.round(Number(raw)*100);return Number.isSafeInteger(n)&&n>0?n:null;}
 function updateDebtProjection(){
  const amount=debtCents($('debtAmount').value);
+ $('debtPay').disabled=!legacyDebtOnline||amount===null||legacyDebtBalance===null||amount>legacyDebtBalance;
  $('debtRemaining').textContent=amount===null?'Informe um valor de abatimento.':legacyDebtBalance===null||amount>legacyDebtBalance?'O valor não pode superar o saldo devedor.':'Saldo após pagamento: '+money((legacyDebtBalance-amount)/100);
 }
 async function loadLegacyDebt(){
@@ -5624,12 +5625,18 @@ async function loadLegacyDebt(){
  $('overviewDebtTile').hidden=!d.exists;
  $('debtBalance').textContent=$('overviewDebtAmount').textContent=money(n/100);
  $('debtStatus').textContent=n>0?'Dívida anterior em aberto.':d.exists?'Dívida quitada.':'Nenhuma dívida cadastrada.';
- $('debtPaymentBox').hidden=n===0;updateDebtProjection();
+ $('debtPaymentBox').hidden=n===0;legacyDebtOnline=false;updateDebtProjection();
+ if(d.exists&&n>0){
+  await sharedCheckout.load();
+  if(token!==customerToken||generation!==legacyDebtGeneration)return;
+  legacyDebtOnline=sharedCheckout.supported('legacy_debt')||sharedCheckout.supported('legacy_debt','credit_card');
+ }
+ $('debtPay').textContent=legacyDebtOnline?'Pagar / abater dívida':'Pagamento online ainda indisponível';updateDebtProjection();
  const target=$('debtEntries');target.replaceChildren();
  for(const e of d.entries||[]){
  const row=document.createElement('div');row.className='recordRow';
  const info=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('small');
- title.textContent=e.description;detail.textContent=({charge:'Acréscimo',manual_payment:'Pagamento confirmado',credit_adjustment:'Ajuste de crédito'}[e.kind]||'Movimentação')+' · '+new Date(e.created_at).toLocaleDateString('pt-BR');info.append(title,detail);
+ title.textContent=e.description;detail.textContent=({charge:'Acréscimo',manual_payment:'Pagamento confirmado',provider_payment:'Mercado Pago confirmado',credit_adjustment:'Ajuste de crédito'}[e.kind]||'Movimentação')+' · '+new Date(e.created_at).toLocaleDateString('pt-BR');info.append(title,detail);
  const result=document.createElement('div');result.className='recordResult';const value=document.createElement('strong'),balance=document.createElement('small');value.textContent=(e.kind==='charge'?'+ ':'− ')+money(e.amount_cents/100);balance.textContent='Saldo: '+money(e.balance_after_cents/100);result.append(value,balance);row.append(info,result);target.append(row);
  }
  if(!target.childNodes.length)target.textContent='Nenhuma movimentação.';
@@ -5637,6 +5644,13 @@ async function loadLegacyDebt(){
  finally{if(generation===legacyDebtGeneration)$('debtRefresh').disabled=false;}
 }
 $('debtRefresh').addEventListener('click',()=>void loadLegacyDebt());
+$('debtPay').addEventListener('click',async()=>{
+ const t=customerToken,g=legacyDebtGeneration,n=debtCents($('debtAmount').value);if(!legacyDebtOnline||n===null||legacyDebtBalance===null||n>legacyDebtBalance)return;
+ $('debtPay').disabled=true;
+ try{if(!(await sharedCheckout.open('legacy_debt',{amount_cents:n}))&&t===customerToken&&g===legacyDebtGeneration)$('debtPaymentHint').textContent='Pagamento online indisponível. Consulte novamente.';}
+ catch(err){if(t===customerToken&&g===legacyDebtGeneration)$('debtPaymentHint').textContent=err.message;}
+ finally{if(t===customerToken&&g===legacyDebtGeneration)updateDebtProjection();}
+});
 $('debtAmount').addEventListener('input',updateDebtProjection);
 $('debtFull').addEventListener('click',()=>{if(legacyDebtBalance!==null){$('debtAmount').value=(legacyDebtBalance/100).toFixed(2).replace('.',',');updateDebtProjection();}});
 function summarizeRentalContracts(contracts){
@@ -5741,6 +5755,7 @@ async function bootstrap() {
 }
 
 const sharedCheckout=globalThis.AndreaoCheckout.init({api,token:()=>customerToken,onPaid:async order=>{
+  if(order.kind==='legacy_debt')await loadLegacyDebt();
   if(order.kind==='wallet')await loadWallet(true);
   if(order.kind==='rental')await loadRentalPortal(true);
   if(order.kind==='charge')await loadPendingCharges({navigate:currentScreenName!=='account'});
