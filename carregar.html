@@ -1636,6 +1636,7 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
     id="screenCharging"
   >
     <div id="liveConnectionMessage" class="hidden" role="status"></div>
+    <div id="meterFreshness" class="msg warning" role="status">Aguardando a primeira medição do carregador.</div>
 
     <div class="status-head">
 
@@ -1650,7 +1651,7 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
     <div class="soc-wrap">
 
       <div class="soc-number">
-        <span id="socValue">--</span><span>%</span>
+        <span id="socValue">--</span><span id="socUnit" hidden>%</span>
       </div>
 
       <div class="soc-label">
@@ -1756,7 +1757,7 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
         </div>
 
         <div class="metric-label">
-          Tempo estimado
+          Tempo estimado (quando informado)
         </div>
 
       </div>
@@ -2213,8 +2214,7 @@ function formatTime(seconds) {
 
 
 function formatRemaining(minutes) {
-  const n =
-    Number(minutes);
+  const n = liveNumber(minutes);
 
   if (
     !Number.isFinite(n) ||
@@ -2223,22 +2223,9 @@ function formatRemaining(minutes) {
     return '--';
   }
 
-  if (n < 60) {
-    return (
-      Math.ceil(n) +
-      ' min'
-    );
-  }
-
-  const h =
-    Math.floor(
-      n / 60
-    );
-
-  const m =
-    Math.ceil(
-      n % 60
-    );
+  const rounded=Math.ceil(n);
+  if(rounded<60)return rounded+' min';
+  const h=Math.floor(rounded/60),m=rounded%60;
 
   return (
     h +
@@ -4983,6 +4970,27 @@ function refreshAfterReturn(){
 document.addEventListener('visibilitychange',refreshAfterReturn);
 window.addEventListener('online',refreshAfterReturn);
 window.addEventListener('pageshow',event=>{if(event.persisted)refreshAfterReturn();});
+// OCPP may omit individual metrics; absence is not zero. The timestamp is for
+// the last meter message, not proof that every field was refreshed in it.
+function liveNumber(value,min=0,max=Infinity){
+  if(value===null||value===undefined||typeof value==='boolean'||typeof value==='string'&&!value.trim()||!['number','string'].includes(typeof value))return null;
+  const n=Number(value);return Number.isFinite(n)&&n>=min&&n<=max?n:null;
+}
+function liveMeasurement(value,decimals,unit){
+  const n=liveNumber(value);return (n===null?'--':numberBR(n,decimals))+' '+unit;
+}
+function meterFreshness(value,now=Date.now()){
+  const ts=typeof value==='string'&&value.trim()?Date.parse(value):NaN;
+  if(!Number.isFinite(ts)||ts>now+15000)return {tone:'warning',message:'Horário da última medição indisponível. Os valores podem estar desatualizados.'};
+  const seconds=Math.max(0,Math.floor((now-ts)/1000));
+  const when=seconds<60?seconds+' s':Math.floor(seconds/60)+' min';
+  return {tone:seconds>=60?'warning':'success',message:'Última mensagem do carregador há '+when+'.'+(seconds>=60?' Os valores exibidos podem estar desatualizados.':' Os campos mostram as últimas leituras disponíveis.')};
+}
+function showMeterFreshness(session){
+  const el=$('meterFreshness'),state=session.last_meter_at?meterFreshness(session.last_meter_at):{tone:'warning',message:'Aguardando a primeira medição do carregador.'};
+  el.className='msg '+state.tone;
+  if(el.textContent!==state.message)el.textContent=state.message;
+}
 function renderCharging(
   session
 ) {
@@ -4990,6 +4998,7 @@ function renderCharging(
  showScreen(
   'charging'
 );
+  showMeterFreshness(session);
   renderWallet();
   // Refresh while charging without overlapping the checkout polling requests.
   if(customerIsPrepaid() && !liveWalletRefreshRunning && !walletPollTimer && Date.now()-lastLiveWalletRefresh>=20000){
@@ -5028,109 +5037,18 @@ if (stopButton) {
 }
 
 
-  const soc =
-    Number(
-      session.soc_percent
-    );
-
-
-  if (
-    Number.isFinite(soc)
-  ) {
-
-    const safeSoc =
-      Math.max(
-        0,
-        Math.min(
-          100,
-          soc
-        )
-      );
-
-    $('socValue')
-      .textContent =
-        numberBR(
-          safeSoc,
-          0
-        );
-
-    $('socBar')
-      .style.width =
-        safeSoc + '%';
-
-  } else {
-
-    $('socValue')
-      .textContent =
-        '--';
-
-    $('socBar')
-      .style.width =
-        '0%';
-  }
-
-
-  $('amountValue')
-    .textContent =
-      money(
-        session.total_amount
-      );
-
-
-  $('powerValue')
-    .textContent =
-      session.power_kw ===
-        null
-        ? '-- kW'
-        : numberBR(
-            session.power_kw,
-            2
-          ) + ' kW';
-
-
-  $('energyValue')
-    .textContent =
-      numberBR(
-        session.energy_kwh,
-        2
-      ) + ' kWh';
-
-
-  $('timeValue')
-    .textContent =
-      formatTime(
-        session.elapsed_seconds
-      );
-
-
-  $('remainingValue')
-    .textContent =
-      formatRemaining(
-        session
-          .estimated_remaining_minutes
-      );
-
-
-  $('voltageValue')
-    .textContent =
-      session.voltage_v ===
-        null
-        ? '-- V'
-        : numberBR(
-            session.voltage_v,
-            0
-          ) + ' V';
-
-
-  $('currentValue')
-    .textContent =
-      session.current_a ===
-        null
-        ? '-- A'
-        : numberBR(
-            session.current_a,
-            1
-          ) + ' A';
+  const soc=liveNumber(session.soc_percent,0,100);
+  $('socValue').textContent=soc===null?'--':numberBR(soc,0);
+  $('socUnit').hidden=soc===null;
+  $('socBar').style.width=(soc===null?0:soc)+'%';
+  const amount=liveNumber(session.total_amount);
+  $('amountValue').textContent=amount===null?'--':money(amount);
+  $('powerValue').textContent=liveMeasurement(session.power_kw,2,'kW');
+  $('energyValue').textContent=liveMeasurement(session.energy_kwh,2,'kWh');
+  $('timeValue').textContent=liveNumber(session.elapsed_seconds)===null?'--':formatTime(session.elapsed_seconds);
+  $('remainingValue').textContent=formatRemaining(session.estimated_remaining_minutes);
+  $('voltageValue').textContent=liveMeasurement(session.voltage_v,0,'V');
+  $('currentValue').textContent=liveMeasurement(session.current_a,1,'A');
 }
 
 
@@ -5189,18 +5107,8 @@ if (stopButton) {
       );
 
 
-  $('finalSoc')
-    .textContent =
-      Number.isFinite(
-        Number(
-          session.soc_percent
-        )
-      )
-        ? numberBR(
-            session.soc_percent,
-            0
-          ) + '%'
-        : '-';
+  const finalSoc=liveNumber(session.soc_percent,0,100);
+  $('finalSoc').textContent=finalSoc===null?'Não informado':numberBR(finalSoc,0)+'%';
 
 
   const paymentStatus =
