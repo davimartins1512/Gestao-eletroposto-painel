@@ -8,12 +8,13 @@
     const get=id=>document.getElementById(id);
     const dialog=get('sharedCheckoutDialog'),form=get('sharedCheckoutForm'),status=get('sharedCheckoutStatus'),qr=get('sharedCheckoutQr'),copy=get('sharedCheckoutCopy'),code=get('sharedCheckoutCode'),refresh=get('sharedCheckoutRefresh'),submit=get('sharedCheckoutSubmit'),email=get('sharedCheckoutEmail'),emailBox=get('sharedCheckoutEmailBox'),amount=get('sharedCheckoutAmount'),heading=get('sharedCheckoutHeading'),openList=get('sharedCheckoutOpenList'),card=get('sharedCheckoutCard');
     const cardContainer=get('sharedCheckoutCardContainer'),challenge=get('sharedCheckoutChallenge');
-    let cardAdapter=null,cardSelected=false;
+    let cardAdapter=null,cardSelected=false,sumupSdkPromise=null;
+    const loadSumUpSdk=()=>{if(root.SumUpCard?.mount)return Promise.resolve();if(!sumupSdkPromise)sumupSdkPromise=new Promise((resolve,reject)=>{const el=document.createElement('script');el.src='https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js';el.async=true;el.onload=()=>root.SumUpCard?.mount?resolve():reject(Error('SumUp indisponível.'));el.onerror=()=>reject(Error('Não foi possível carregar a SumUp.'));document.head.append(el);}).catch(e=>{sumupSdkPromise=null;throw e;});return sumupSdkPromise;};
     let capabilities=null,capToken='',generation=0,capRun=0,context=null,active=null,busy=false,timer=null,checks=0;
     const same=(g,t)=>generation===g&&token()===t&&dialog.open;
     const stop=()=>{if(timer!==null)clearTimeout(timer);timer=null;};
     const text=(el,s)=>{el.textContent=s;};
-    function clearCard(){cardSelected=false;cardContainer.hidden=true;challenge.hidden=true;challenge.removeAttribute('src');if(cardAdapter){void cardAdapter.unmount().catch(()=>{});cardAdapter=null;}}
+    function clearCard(){cardSelected=false;cardContainer.hidden=true;challenge.hidden=true;challenge.removeAttribute('src');if(cardAdapter){try{void Promise.resolve(cardAdapter.unmount()).catch(()=>{});}catch{}cardAdapter=null;}}
     function resetFields(){
       clearCard();card.hidden=false;
       stop();active=null;busy=false;checks=0;email.value='';code.value='';qr.removeAttribute('src');qr.hidden=true;copy.hidden=true;code.hidden=true;refresh.hidden=true;submit.disabled=false;submit.hidden=false;emailBox.hidden=true;email.required=false;status.textContent='';
@@ -47,7 +48,7 @@
     function supported(kind,method='pix'){return capToken===token()&&capabilities?.enabled===true&&Array.isArray(capabilities.methods?.[kind])&&capabilities.methods[kind].includes(method);}
     function show(kind,cents){
       generation++;resetFields();text(heading,labels[kind]||'Pagamento');text(amount,brl(cents));
-      card.disabled=!(supported(kind,'credit_card')||supported(kind,'debit_card'))||!capabilities?.card_public_key||!root.AndreaoCardPayment;
+      card.disabled=!(supported(kind,'credit_card')||supported(kind,'debit_card'))||(capabilities?.card_provider!=='sumup'&&(!capabilities?.card_public_key||!root.AndreaoCardPayment));
       card.textContent=card.disabled?'Cartão — em preparação':'Pagar com cartão';
       if(!dialog.open)dialog.showModal();
     }
@@ -80,6 +81,12 @@
       qr.hidden=true;qr.removeAttribute('src');code.hidden=true;code.value='';copy.hidden=true;
       if(order.status==='paid'){stop();refresh.hidden=true;text(status,'Pagamento confirmado!');void Promise.resolve(onPaid?.(order)).catch(()=>{});void load();return;}
       if(['review','cancelled'].includes(order.status)){stop();refresh.hidden=true;text(status,order.status==='review'?'Pagamento em conferência. Não pague novamente.':'Cobrança cancelada.');void load();return;}
+      if(order.status==='pending'&&order.checkout_provider==='sumup'&&validOrderId(order.sumup_checkout_id)&&order.method==='credit_card'){
+        cardContainer.hidden=false;cardSelected=true;refresh.hidden=true;text(status,'Preencha os dados no formulário seguro da SumUp.');
+        void loadSumUpSdk().then(()=>{if(!same(g,t)||active?.id!==order.id)return;
+          cardAdapter=root.SumUpCard.mount({id:'sharedCheckoutCardContainer',checkoutId:order.sumup_checkout_id,currency:'BRL',locale:'pt-BR',country:'BR',amount:(order.amount_cents/100).toFixed(2),installments:1,showInstallments:false,onPaymentMethodsLoad:()=>['card'],onResponse:type=>{if(!same(g,t))return;if(type==='sent'||type==='auth-screen'){text(status,'Aguardando confirmação do cartão...');return;}if(['success','fail','error'].includes(type)){clearCard();text(status,'Consulte a confirmação antes de pagar novamente.');refresh.hidden=false;void recover();}}});
+        }).catch(()=>{if(same(g,t)){clearCard();refresh.hidden=false;text(status,'Formulário indisponível. Consulte o pagamento.');}});return;
+      }
       if(order.status==='pending'&&typeof order.challenge_url==='string'){
         const u=new URL(order.challenge_url);
         if(u.protocol!=='https:'||u.username||u.password||u.port||!['www.mercadopago.com.br','www.mercadopago.com.ar','www.mercadopago.com'].includes(u.hostname))throw Error('Autenticação indisponível.');
@@ -87,7 +94,7 @@
       }
       if(order.status==='pending'&&typeof order.qr_code==='string'&&order.qr_code.length>0&&order.qr_code.length<=4096){
         code.value=order.qr_code;code.hidden=false;copy.hidden=false;
-        if(typeof order.qr_code_base64==='string'&&order.qr_code_base64.length<=1000000&&/^iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(order.qr_code_base64)){qr.src='data:image/png;base64,'+order.qr_code_base64;qr.hidden=false;}
+        if(typeof order.qr_code_base64==='string'&&order.qr_code_base64.length<=1000000&&/^(iVBORw0KGgo|\/9j\/)[A-Za-z0-9+/=]+$/.test(order.qr_code_base64)){qr.src='data:image/'+(order.qr_code_base64.startsWith('/9j/')?'jpeg':'png')+';base64,'+order.qr_code_base64;qr.hidden=false;}
         text(status,'Aguardando pagamento. Copie o Pix ou escaneie o QR Code.');schedule(g,t);
       }else {text(status,'Cobrança em verificação. Consulte o status antes de tentar pagar.');schedule(g,t);}
     }
@@ -104,6 +111,12 @@
     }
     card.addEventListener('click',async()=>{
       if(busy||active||!context?.request_id||cardSelected||!dialog.open||card.disabled||!form.reportValidity())return;
+      if(capabilities?.card_provider==='sumup'){
+        if(!supported(context.kind,'credit_card'))return;
+        const g=generation,t=token();busy=true;card.disabled=true;submit.hidden=true;text(status,'Preparando pagamento seguro...');
+        try{const body={...context.selection,kind:context.kind,request_id:context.request_id,method:'credit_card',...(emailBox.hidden?{}:{email:email.value.trim()})};const result=await api(prefix+'/orders',{method:'POST',headers:{authorization:'Bearer '+t},body:JSON.stringify(body),cache:'no-store'});if(!same(g,t))return;if(!result.response.ok||!result.body.success)throw Error(result.body.message||'Pagamento em conferência.');display(result.body.order,g,t);void load();}
+        catch(err){if(same(g,t)){card.hidden=true;text(status,err.message+' Consulte pagamentos em andamento.');void load();}}finally{if(same(g,t))busy=false;}return;
+      }
       const g=generation,t=token(),payer=capabilities.card_payer||{};
       const payerEmail=emailBox.hidden?payer.email:email.value.trim();
       cardSelected=true;submit.hidden=true;card.hidden=true;cardContainer.hidden=false;emailBox.hidden=true;email.required=false;
