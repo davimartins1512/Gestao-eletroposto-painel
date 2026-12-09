@@ -84,7 +84,7 @@
       if(order.status==='pending'&&order.checkout_provider==='sumup'&&validOrderId(order.sumup_checkout_id)&&order.method==='credit_card'){
         cardContainer.hidden=false;cardSelected=true;refresh.hidden=true;text(status,'Preencha os dados no formulário seguro da SumUp.');
         void loadSumUpSdk().then(()=>{if(!same(g,t)||active?.id!==order.id)return;
-          cardAdapter=root.SumUpCard.mount({id:'sharedCheckoutCardContainer',checkoutId:order.sumup_checkout_id,currency:'BRL',locale:'pt-BR',country:'BR',amount:(order.amount_cents/100).toFixed(2),installments:1,showInstallments:false,onPaymentMethodsLoad:()=>['card'],onResponse:type=>{if(!same(g,t))return;if(type==='sent'||type==='auth-screen'){text(status,'Aguardando confirmação do cartão...');return;}if(['success','fail','error'].includes(type)){clearCard();text(status,'Consulte a confirmação antes de pagar novamente.');refresh.hidden=false;void recover();}}});
+          cardAdapter=root.SumUpCard.mount({id:'sharedCheckoutCardContainer',checkoutId:order.sumup_checkout_id,currency:'BRL',locale:'pt-BR',country:'BR',amount:(order.amount_cents/100).toFixed(2),installments:1,maxInstallments:1,showInstallments:false,onPaymentMethodsLoad:()=>['card'],onResponse:type=>{if(!same(g,t))return;if(type==='sent'||type==='auth-screen'){text(status,'Aguardando confirmação do cartão...');return;}if(['success','fail','error'].includes(type)){clearCard();text(status,'Consulte a confirmação antes de pagar novamente.');refresh.hidden=false;void recover();}}});
         }).catch(()=>{if(same(g,t)){clearCard();refresh.hidden=false;text(status,'Formulário indisponível. Consulte o pagamento.');}});return;
       }
       if(order.status==='pending'&&typeof order.challenge_url==='string'){
