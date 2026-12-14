@@ -9,8 +9,9 @@ function summarize(rows){
  return rows.reduce((a,r)=>{const n=Number(r.amount_cents);if(!Number.isSafeInteger(n)||n<0)return a;if(r.status==='paid')a.paid+=n;else if(r.status==='cancelled')a.cancelled+=n;else if(['review','uncertain'].includes(r.status))a.review+=n;else if(['reserved','pending'].includes(r.status))a.pending+=n;return a;},{paid:0,pending:0,review:0,cancelled:0});
 }
 let page=1,generation=0,controller=null,options=null;
-function clear(){generation++;controller?.abort();controller=null;get('mpFinanceRows').replaceChildren();get('mpFinanceCards').replaceChildren();get('mpFinancePage').textContent='';get('mpFinanceError').textContent='';get('mpFinancePrev').disabled=true;get('mpFinanceNext').disabled=true;}
+function clear(){clearReviews();generation++;controller?.abort();controller=null;get('mpFinanceRows').replaceChildren();get('mpFinanceCards').replaceChildren();get('mpFinancePage').textContent='';get('mpFinanceError').textContent='';get('mpFinancePrev').disabled=true;get('mpFinanceNext').disabled=true;}
 async function load(next=1){
+ if(next===1)void loadReviews(1);
  if(!options)return;
  const user=options.user();if(!user){clear();return;}
  const g=++generation;controller?.abort();controller=new AbortController();const signal=controller.signal;
@@ -29,7 +30,34 @@ async function load(next=1){
   get('mpFinancePrev').disabled=page<=1;get('mpFinanceNext').disabled=!data.has_next;
  }catch(e){if(active()){get('mpFinanceRows').replaceChildren();get('mpFinanceError').textContent=e.message||'Não foi possível consultar.';}}
 }
+let reviewPage=1,reviewGeneration=0,reviewController=null;
+function clearReviews(){
+ reviewGeneration++;reviewController?.abort();reviewController=null;
+ for(const id of ['receiptReviewRows','receiptReviewError','receiptReviewPage'])get(id)?.replaceChildren();
+ for(const id of ['receiptReviewPrev','receiptReviewNext'])if(get(id))get(id).disabled=true;
+}
+async function loadReviews(next=1){
+ if(!options||!get('receiptReviewRows'))return;
+ const user=options.user();if(!user){clearReviews();return;}
+ const g=++reviewGeneration;reviewController?.abort();reviewController=new AbortController();
+ const active=()=>g===reviewGeneration&&options.user()===user&&get('mpFinance').classList.contains('active');
+ get('receiptReviewRows').textContent='Consultando recebimentos…';get('receiptReviewError').textContent='';get('receiptReviewPage').textContent='';
+ get('receiptReviewPrev').disabled=true;get('receiptReviewNext').disabled=true;
+ try{
+  const token=await options.token();if(!active())return;if(!token)throw Error('Sua sessão expirou.');
+  const response=await fetch(options.backend+'/api/admin/finance/receipt-reviews?page='+next,{headers:{authorization:'Bearer '+token},cache:'no-store',signal:reviewController.signal});
+  const data=await response.json();if(!active())return;
+  if(!response.ok||!data.success||!Array.isArray(data.receipts))throw Error(data.message||'Conferência indisponível.');
+  const sources={hybrid:'Novo pagamento',legacy_individual:'Link individual antigo',legacy_group:'Link agrupado antigo'};
+  const reasons={legacy_payment_after_transition:'Recebimento após migração',already_closed_or_requires_review:'Cobrança encerrada ou em conferência',debt_changed:'Dívida alterada',payment_after_manual_approval:'Recebimento após quitação',provider_receipt_amount_mismatch:'Valor divergente',multiple_provider_transactions:'Múltiplas transações'};
+  get('receiptReviewRows').innerHTML=data.receipts.length?'<table><thead><tr><th>Recebido em</th><th>Cliente</th><th>Origem</th><th>Operadora</th><th>Principal</th><th>Recebido</th><th>Motivo</th><th>Referência / transação</th></tr></thead><tbody>'+data.receipts.map(r=>'<tr><td>'+esc(date(r.received_at))+'</td><td>'+esc(r.customer_name)+'</td><td>'+esc(sources[r.source]||r.source)+'</td><td>'+esc(r.provider)+'</td><td>'+money(r.principal_cents)+'</td><td>'+money(r.received_cents)+'</td><td>'+esc(reasons[r.reason]||r.reason)+'</td><td><small>'+esc(r.reference)+' / '+esc(r.transaction_id)+'</small></td></tr>').join('')+'</tbody></table>':'<div class="empty">Nenhum recebimento em conferência.</div>';
+  reviewPage=data.page;get('receiptReviewPage').textContent='Página '+reviewPage;get('receiptReviewPrev').disabled=reviewPage<=1;get('receiptReviewNext').disabled=!data.has_next;
+ }catch(e){if(active()){get('receiptReviewRows').replaceChildren();get('receiptReviewError').textContent=e.message||'Conferência indisponível.';}}
+}
 function init(config){options=config;const to=config.today();get('mpFinanceTo').value=to;get('mpFinanceFrom').value=new Date(Date.parse(to+'T12:00:00Z')-6*86400000).toISOString().slice(0,10);
+ get('receiptReviewRefresh')?.addEventListener('click',()=>void loadReviews(1));
+ get('receiptReviewPrev')?.addEventListener('click',()=>void loadReviews(Math.max(1,reviewPage-1)));
+ get('receiptReviewNext')?.addEventListener('click',()=>void loadReviews(reviewPage+1));
  get('mpFinanceFilter').addEventListener('submit',e=>{e.preventDefault();void load(1);});
  get('mpFinancePrev').addEventListener('click',()=>void load(Math.max(1,page-1)));
  get('mpFinanceNext').addEventListener('click',()=>void load(page+1));
