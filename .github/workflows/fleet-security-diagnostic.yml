@@ -25,7 +25,10 @@ jobs:
           gradle-version: '8.9'
       - name: Compile independent diagnostic APK
         run: |
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDK_MANAGER="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -1)"
+          test -x "$SDK_MANAGER"
+          "$SDK_MANAGER" 'platforms;android-35' 'build-tools;35.0.0'
           gradle -p fleet-security-v38/android-diagnostic --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
@@ -43,5 +46,6 @@ jobs:
           git add apk-downloads/ANDREAO_Fleet_Seguranca_Diagnostico_v1.apk
           if ! git diff --cached --quiet; then
             git commit -m 'build: publish read-only diagnostic APK [skip ci]'
+            git pull --rebase origin feature/andreao-fleet-security-v38-20261214
             git push origin HEAD:refs/heads/feature/andreao-fleet-security-v38-20261214
           fi
