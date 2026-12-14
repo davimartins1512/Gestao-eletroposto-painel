@@ -9,3 +9,6 @@ Uso somente estacionado em P. Não desative uma proteção existente para criar 
 A comparação não demonstra acesso à senha nativa ou capacidade de imobilizar o veículo. Os rótulos são observações do operador. Se houver diferença, não se pode atribuí-la automaticamente à senha de condução. Não instalar em veículos de clientes. Nenhum firmware, fiação ou produção alterado.
 
 Compilação: Android SDK 35, JDK 17 e Gradle 8.9; `gradle :app:assembleDebug`. Código-fonte não é APK. A compilação e execução física devem ser verificadas separadamente.
+
+## Teste físico — Yuan Plus 2023, 14/12/2026 às 20:38
+Foto do operador: Android API 29, COMMON e GET não concedidas, amostra C SEM_ACESSO_AUTORIZADO; A e B não registradas. O gate local interrompeu a coleta antes de chamar o SDK. Portanto, a existência e compatibilidade das classes e métodos no firmware, o motivo preciso das permissões não concedidas e a eventual relação do estado geral com a senha não foram determinados. Não repetir A/B/C neste APK nem tentar elevar permissões. Encerrar este caminho com o APK e as autorizações atuais. Nenhum comando veicular executado ou alteração no firmware. Bloqueio e desbloqueio remotos não demonstrados.
