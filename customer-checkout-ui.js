@@ -82,6 +82,11 @@
       qr.hidden=true;qr.removeAttribute('src');code.hidden=true;code.value='';copy.hidden=true;
       if(order.status==='paid'){stop();refresh.hidden=true;text(status,'Pagamento confirmado!');void Promise.resolve(onPaid?.(order)).catch(()=>{});void load();return;}
       if(['review','cancelled'].includes(order.status)){stop();refresh.hidden=true;text(status,order.status==='review'?'Pagamento em conferência. Não pague novamente.':'Cobrança cancelada.');void load();return;}
+      if(order.status==='pending'&&order.checkout_provider==='infinitepay'&&order.method==='credit_card'&&typeof order.checkout_url==='string'){
+        const u=new URL(order.checkout_url);
+        if(u.protocol!=='https:'||u.hostname!=='checkout.infinitepay.io'||u.port||u.username||u.password)throw Error('Link de pagamento inválido.');
+        card.hidden=false;card.disabled=false;card.textContent='Abrir pagamento InfinitePay';text(status,'Aguardando pagamento. Abra o link para concluir ou consulte a confirmação.');schedule(g,t);return;
+      }
       if(order.status==='pending'&&order.checkout_provider==='sumup'&&order.method==='credit_card'&&capabilities?.card_provider==='infinitepay'){text(status,'Pagamento anterior em conferência. Consulte a confirmação antes de gerar outra cobrança.');schedule(g,t);return;}
       if(order.status==='pending'&&order.checkout_provider==='sumup'&&validOrderId(order.sumup_checkout_id)&&order.method==='credit_card'){
         cardContainer.hidden=false;cardSelected=true;refresh.hidden=true;text(status,'Preencha os dados no formulário seguro da SumUp.');
@@ -112,17 +117,24 @@
       finally{if(same(g,t)){busy=false;refresh.disabled=false;}}
     }
     card.addEventListener('click',async()=>{
+      if(active?.checkout_provider==='infinitepay'&&active.status==='pending'&&typeof active.checkout_url==='string'&&!busy&&dialog.open){
+        const u=new URL(active.checkout_url);
+        if(u.protocol==='https:'&&u.hostname==='checkout.infinitepay.io'&&!u.port&&!u.username&&!u.password)root.location.assign(u.href);
+        return;
+      }
       if(busy||active||!context?.request_id||cardSelected||!dialog.open||card.disabled)return;
       if(legacyCardSupported(context.kind)){
         const g=generation,t=token();busy=true;cardSelected=true;card.disabled=true;submit.hidden=true;emailBox.hidden=true;email.required=false;text(status,'Preparando cartão de crédito...');
         try{
-          const result=await api('/api/public/wallet/topup',{method:'POST',headers:{authorization:'Bearer '+t},body:JSON.stringify({amount:context.selection.amount_cents/100}),cache:'no-store'});
+          const result=await api(prefix+'/orders',{method:'POST',headers:{authorization:'Bearer '+t},body:JSON.stringify({...context.selection,kind:'wallet',method:'credit_card',request_id:context.request_id}),cache:'no-store'});
           if(!same(g,t))return;
           if(!result.response.ok||!result.body.success)throw Error(result.body.message||'Não foi possível confirmar a cobrança.');
-          const u=new URL(result.body.topup?.checkout_url);
-          if(u.protocol!=='https:'||u.hostname!=='checkout.infinitepay.io'||u.port||u.username||u.password)throw Error('Link de pagamento inválido.');
-          root.location.assign(u.href);
-        }catch(err){if(same(g,t)){card.hidden=true;text(status,err.message+' Consulte o atendimento antes de gerar outra cobrança.');void load();}}finally{if(same(g,t))busy=false;}
+          display(result.body.order,g,t);void load();
+          if(active?.checkout_provider==='infinitepay'&&active.status==='pending'&&typeof active.checkout_url==='string'){
+            const u=new URL(active.checkout_url);
+            if(u.protocol==='https:'&&u.hostname==='checkout.infinitepay.io'&&!u.port&&!u.username&&!u.password)root.location.assign(u.href);
+          }
+        }catch(err){if(same(g,t)){card.hidden=true;text(status,err.message+' Consulte os pagamentos em andamento antes de tentar novamente.');void load();}}finally{if(same(g,t))busy=false;}
         return;
       }
       if(!form.reportValidity())return;
