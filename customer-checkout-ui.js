@@ -46,10 +46,11 @@
     }
     function clear(){capRun++;capabilities=null;capToken='';close();renderOpenList();}
     function supported(kind,method='pix'){return capToken===token()&&capabilities?.enabled===true&&Array.isArray(capabilities.methods?.[kind])&&capabilities.methods[kind].includes(method);}
+    const legacyCardSupported=kind=>kind==='wallet'&&capToken===token()&&capabilities?.enabled===true&&capabilities?.card_provider==='infinitepay'&&capabilities?.legacy_wallet_card===true;
     function show(kind,cents){
       generation++;resetFields();text(heading,labels[kind]||'Pagamento');text(amount,brl(cents));
-      card.disabled=!(supported(kind,'credit_card')||supported(kind,'debit_card'))||(capabilities?.card_provider!=='sumup'&&(!capabilities?.card_public_key||!root.AndreaoCardPayment));
-      card.textContent=card.disabled?'Cartão — em preparação':'Pagar com cartão';
+      card.disabled=!legacyCardSupported(kind)&&(!(supported(kind,'credit_card')||supported(kind,'debit_card'))||(capabilities?.card_provider!=='sumup'&&(!capabilities?.card_public_key||!root.AndreaoCardPayment)));
+      card.textContent=card.disabled?'Cartão — em preparação':legacyCardSupported(kind)?'Cartão de crédito — InfinitePay':'Pagar com cartão';
       if(!dialog.open)dialog.showModal();
     }
     async function open(kind,selection){
@@ -81,6 +82,7 @@
       qr.hidden=true;qr.removeAttribute('src');code.hidden=true;code.value='';copy.hidden=true;
       if(order.status==='paid'){stop();refresh.hidden=true;text(status,'Pagamento confirmado!');void Promise.resolve(onPaid?.(order)).catch(()=>{});void load();return;}
       if(['review','cancelled'].includes(order.status)){stop();refresh.hidden=true;text(status,order.status==='review'?'Pagamento em conferência. Não pague novamente.':'Cobrança cancelada.');void load();return;}
+      if(order.status==='pending'&&order.checkout_provider==='sumup'&&order.method==='credit_card'&&capabilities?.card_provider==='infinitepay'){text(status,'Pagamento anterior em conferência. Consulte a confirmação antes de gerar outra cobrança.');schedule(g,t);return;}
       if(order.status==='pending'&&order.checkout_provider==='sumup'&&validOrderId(order.sumup_checkout_id)&&order.method==='credit_card'){
         cardContainer.hidden=false;cardSelected=true;refresh.hidden=true;text(status,'Preencha os dados no formulário seguro da SumUp.');
         void loadSumUpSdk().then(()=>{if(!same(g,t)||active?.id!==order.id)return;
@@ -110,7 +112,20 @@
       finally{if(same(g,t)){busy=false;refresh.disabled=false;}}
     }
     card.addEventListener('click',async()=>{
-      if(busy||active||!context?.request_id||cardSelected||!dialog.open||card.disabled||!form.reportValidity())return;
+      if(busy||active||!context?.request_id||cardSelected||!dialog.open||card.disabled)return;
+      if(legacyCardSupported(context.kind)){
+        const g=generation,t=token();busy=true;card.disabled=true;submit.hidden=true;text(status,'Preparando cartão de crédito...');
+        try{
+          const result=await api('/api/public/wallet/topup',{method:'POST',headers:{authorization:'Bearer '+t},body:JSON.stringify({amount:context.selection.amount_cents/100}),cache:'no-store'});
+          if(!same(g,t))return;
+          if(!result.response.ok||!result.body.success)throw Error(result.body.message||'Não foi possível confirmar a cobrança.');
+          const u=new URL(result.body.topup?.checkout_url);
+          if(u.protocol!=='https:'||u.hostname!=='checkout.infinitepay.io'||u.port||u.username||u.password)throw Error('Link de pagamento inválido.');
+          root.location.assign(u.href);
+        }catch(err){if(same(g,t)){card.hidden=true;text(status,err.message+' Consulte o atendimento antes de gerar outra cobrança.');void load();}}finally{if(same(g,t))busy=false;}
+        return;
+      }
+      if(!form.reportValidity())return;
       if(capabilities?.card_provider==='sumup'){
         if(!supported(context.kind,'credit_card'))return;
         const g=generation,t=token();busy=true;card.disabled=true;submit.hidden=true;text(status,'Preparando pagamento seguro...');
