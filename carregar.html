@@ -1221,6 +1221,12 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
     <div id="pendingChargesMessage" class="hidden"></div>
     <button class="btn payment" id="pendingPaySelected" disabled type="button" onclick="payPendingCharges(false)">Pagar selecionadas</button>
     <button class="btn secondary" id="pendingPayAll" disabled type="button" onclick="payPendingCharges(true)">Pagar todas as pendências</button>
+    <div id="pendingPartialPanel" hidden style="margin-top:16px">
+      <label for="pendingPartialAmount">Pagar parte do valor selecionado (R$)</label>
+      <input id="pendingPartialAmount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0,00" autocomplete="off" />
+      <p style="font-size:13px;color:var(--muted)">O valor será abatido das recargas mais antigas selecionadas. O restante continuará em aberto.</p>
+      <button class="btn secondary" id="pendingPayPartial" disabled type="button" onclick="payPartialPendingCharges()">Pagar valor parcial</button>
+    </div>
     <button class="btn secondary" id="pendingRefresh" type="button">Atualizar pagamentos</button>
     </div>
     <button class="btn secondary" id="pendingContinueButton" type="button" onclick="continueAfterPending()">Continuar para recarga</button>
@@ -2020,7 +2026,7 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
 
 <script src="project-ui.js"></script>
 <script src="customer-card-payment.js"></script>
-<script src="customer-checkout-ui.js?v=20261214-hybrid-debt-draft1"></script>
+<script src="customer-checkout-ui.js?v=20261214-hybrid-debt-draft2"></script>
 <script>
 'use strict';
 
@@ -3096,6 +3102,10 @@ function updatePendingSelection() {
   $('pendingPaySelected').disabled=!pendingSummaryLoaded||ids.length===0;
   $('pendingPayAll').disabled=!pendingSummaryLoaded||!pendingCharges.some(c=>!c.active_payment_batch_id);
   $('pendingSelectionTotal').hidden=pendingCharges.length===0;
+  const partial=sharedCheckout.capabilities()?.partial_charge_payment===true;
+  $('pendingPartialPanel').hidden=!partial;
+  $('pendingPartialAmount').max=amount.toFixed(2);
+  $('pendingPayPartial').disabled=!partial||!pendingSummaryLoaded||ids.length===0;
 }
 
 let pendingReadGeneration=0;
@@ -3152,6 +3162,7 @@ async function loadPendingCharges({navigate=true}={}) {
     }
     if(!pendingCharges.length&&!pendingBatches.length)setMessage($('pendingChargesMessage'),'success','Nenhuma recarga pendente.');
     updatePendingSelection();
+    void sharedCheckout.load().then(()=>{if(requestedToken===customerToken&&generation===pendingReadGeneration)updatePendingSelection();});
     renderAccountSummary();
     if(!navigate||currentScreenName==='account')return true;
     if (pendingCharges.length) {
@@ -3169,6 +3180,16 @@ async function loadPendingCharges({navigate=true}={}) {
   }
 }
 
+async function payPartialPendingCharges(){
+  if(!pendingSummaryLoaded||sharedCheckout.capabilities()?.partial_charge_payment!==true)return;
+  const ids=[...document.querySelectorAll('#pendingChargesList input:checked:not(:disabled)')].map(input=>input.value);
+  const total=pendingCharges.filter(c=>ids.includes(c.id)).reduce((sum,c)=>sum+Math.max(0,Math.round((Number(c.total_amount)-Number(c.amount_paid||0))*100)),0);
+  const field=$('pendingPartialAmount'),value=Number(field.value),cents=Math.round(value*100);
+  if(!ids.length||!field.reportValidity()||!Number.isSafeInteger(cents)||cents<1||cents>=total)return setMessage($('pendingChargesMessage'),'warning','Informe um valor positivo menor que o total selecionado. Para quitar tudo, use Pagar selecionadas.');
+  try{
+    if(!await sharedCheckout.open('charge',{session_ids:ids,amount_cents:cents,partial:true}))throw Error('Pagamento parcial indisponível. Nenhuma cobrança foi gerada.');
+  }catch(err){setMessage($('pendingChargesMessage'),'error',err.message||'Não foi possível abrir o pagamento parcial.');}
+}
 async function payPendingCharges(all) {
   if(!pendingSummaryLoaded)return setMessage($('pendingChargesMessage'),'warning','Atualize as pendências antes de pagar.');
   const ids = all ? pendingCharges.filter(charge => !charge.active_payment_batch_id).map(charge => charge.id)
