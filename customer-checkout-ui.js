@@ -62,11 +62,13 @@
       const caps=await load();
       if(token()!==t)return false;
       if(!caps)throw Error('Não foi possível verificar a forma de pagamento. Tente novamente.');
+      if(selection?.partial===true&&(kind!=='charge'||caps.partial_charge_payment!==true))return false;
       if(!supported(kind)&&!supported(kind,'credit_card')&&!supported(kind,'debit_card'))return false;
       const old=(caps.orders||[]).find(o=>o.kind===kind);
       if(old){await resume(old);return true;}
       if(!Number.isSafeInteger(selection?.amount_cents)||selection.amount_cents<1)throw Error('Confira o valor.');
       show(kind,selection.amount_cents);
+      if(selection.partial===true)text(heading,'Pagamento parcial de recargas');
       context={kind,selection,request_id:root.crypto.randomUUID()};
       emailBox.hidden=!caps.email_required;email.required=!!caps.email_required;submit.textContent='Gerar Pix';submit.hidden=!supported(kind);
       return true;
