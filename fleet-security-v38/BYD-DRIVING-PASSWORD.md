@@ -1,0 +1,22 @@
+# BYD — senha de condução: investigação de compatibilidade
+
+Data: 14/12/2026. Escopo imediato: Yuan Plus 2023 como referência e Dolphin Mini como alvo. Geely e MG fora desta etapa.
+
+## Evidências
+- Operador confirma a presença da função nativa no Yuan Plus 2023 e ausência do menu nos Dolphin Mini utilizados. Não houve homologação independente de atuação. Versão Yuan previamente observada: 13.1.32.2507250.1.
+- Manual oficial europeu Seal 6, seção Driving Password: a autorização local está vinculada à disponibilidade de seleção de marcha; prevê recuperação por fluxo oficial e atendimento autorizado. Isso descreve aquele modelo, não comprova implementação idêntica no Yuan.
+- A documentação secundária de atualização europeia de maio de 2025 relata introdução da função em alguns modelos Dolphin, Seal e Seal U. Dolphin Mini não é listado. Atualização de veículo não implica que apenas a multimídia mudou.
+- Manual brasileiro do Dolphin Mini disponibilizado em novembro de 2026, seção 2-18: antifurto convencional. Nenhuma função de senha de condução localizada no texto consultado. A ausência no manual não comprova impossibilidade de hardware. A extração textual foi acessível; a renderização de páginas falhou.
+
+## Gate de compatibilidade
+Para cada modelo/ano/versão, registrar presença do menu original, documentação oficial aplicável, disponibilidade de atualização oficial específica, suporte autorizado dos controladores e existência de interface de integração de terceiros. Não coletar PIN, credenciais, VIN ou identificadores pessoais. Não transferir firmware entre modelos, investigar interfaces privadas para atuação, reproduzir comandos internos ou forçar permissões. A interface de gestão Fleet permanece indisponível para atuação até homologação do fabricante/parceiro e confirmação do estado físico com recuperação segura.
+
+## Próxima evidência
+Uma foto do menu original de senha de condução do Yuan e seu texto de ajuda, sem mostrar ou digitar PIN, com carro em P. Para o Mini: versão do sistema e disponibilidade de atualização no menu oficial, sem instalar nada. Solicitar à BYD confirmação da função por modelo/firmware e possibilidade de integração oficial, sem necessidade de módulo externo. Testes de atuação somente conforme procedimento do fabricante por profissional qualificado, com veículo estacionado e plano de recuperação.
+
+## Fontes
+- https://www.byd.com/material/byd-site/eu/support/service/manual/20251013/SEAL%206%20Owner%27s%20Manual-TOURING-Left-hand%20Drive-EN.pdf (p. 33)
+- https://bydlab.dev/ota/multi-model-2025-05/ (fonte secundária; tradução de boletim europeu)
+- https://www.byd.com/br/manual-proprietario (manual Dolphin Mini, seção 2-18)
+
+Nenhuma alteração de APK, firmware, produção ou custo. Nenhuma capacidade de bloqueio remoto comprovada.
