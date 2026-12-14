@@ -22,6 +22,7 @@ for(const [name,change,reason] of [
  ['drive gear',f=>f.telemetry.gear='D','not_safely_parked'],
  ['READY',f=>f.telemetry.ready=true,'not_safely_parked'],
  ['unknown brake',f=>delete f.telemetry.parkingBrake,'not_safely_parked'],
+ ['unknown emergency',f=>delete f.telemetry.emergency,'emergency_or_occupancy_unknown'],
  ['emergency',f=>f.telemetry.emergency=true,'emergency_or_occupancy_unknown'],
  ['occupancy unknown',f=>delete f.telemetry.occupancySafe,'emergency_or_occupancy_unknown']
 ])test(name,()=>{const f=fixture();change(f);const r=assessSecurityRequest(f);assert.equal(r.reason,reason);assert.equal(r.dispatch,false);});
