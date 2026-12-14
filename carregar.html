@@ -3102,7 +3102,9 @@ function updatePendingSelection() {
   $('pendingSelectionTotal').textContent =
     `Selecionadas: ${ids.length} carga(s) • Total: ${money(amount)}`;
   $('pendingPaySelected').disabled=!pendingSummaryLoaded||ids.length===0;
-  $('pendingPayAll').disabled=!pendingSummaryLoaded||!pendingCharges.some(pendingSelectable);
+  const selectableCount=pendingCharges.filter(pendingSelectable).length;
+  $('pendingPayAll').disabled=!pendingSummaryLoaded||selectableCount===0;
+  $('pendingPayAll').textContent=pendingHybridEnabled&&selectableCount<pendingCharges.length?'Pagar todas as disponíveis':'Pagar todas as pendências';
   $('pendingSelectionTotal').hidden=pendingCharges.length===0;
   const partial=sharedCheckout.capabilities()?.partial_charge_payment===true;
   $('pendingPartialPanel').hidden=!partial;
@@ -3167,6 +3169,7 @@ async function loadPendingCharges({navigate=true}={}) {
       link.textContent = `Abrir cobrança já criada • ${money(Number(batch.amount_cents)/100)}`;
       list.append(link);
     }
+    if(pendingHybridEnabled&&pendingCharges.some(c=>!pendingSelectable(c)&&!c.active_payment_batch_id)&&!pendingBatches.some(b=>b.status==='needs_review'))setMessage($('pendingChargesMessage'),'warning','Algumas recargas possuem cobranças anteriores ou precisam de conferência. O atendimento deve liberar essas pendências antes de gerar um novo pagamento.');
     if(!pendingCharges.length&&!pendingBatches.length)setMessage($('pendingChargesMessage'),'success','Nenhuma recarga pendente.');
     updatePendingSelection();
     void sharedCheckout.load().then(()=>{if(requestedToken===customerToken&&generation===pendingReadGeneration)updatePendingSelection();});
