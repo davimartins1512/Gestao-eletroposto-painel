@@ -9,8 +9,9 @@
     const dialog=get('sharedCheckoutDialog'),form=get('sharedCheckoutForm'),status=get('sharedCheckoutStatus'),qr=get('sharedCheckoutQr'),copy=get('sharedCheckoutCopy'),code=get('sharedCheckoutCode'),refresh=get('sharedCheckoutRefresh'),submit=get('sharedCheckoutSubmit'),email=get('sharedCheckoutEmail'),emailBox=get('sharedCheckoutEmailBox'),amount=get('sharedCheckoutAmount'),heading=get('sharedCheckoutHeading'),openList=get('sharedCheckoutOpenList'),card=get('sharedCheckoutCard');
     const cardContainer=get('sharedCheckoutCardContainer'),challenge=get('sharedCheckoutChallenge');
     const abandon=get('sharedCheckoutAbandon');
-    const canAbandon=o=>o?.kind==='wallet'&&!o.abandoned&&((capabilities?.pix_abandon_available===true&&o.method==='pix'&&o.checkout_provider==='sumup'&&['pending','uncertain','review'].includes(o.status))||(capabilities?.card_abandon_available===true&&o.method==='credit_card'&&o.checkout_provider==='infinitepay'&&['reserved','pending','uncertain','review'].includes(o.status)));
-    function showAbandon(o){if(abandon){abandon.hidden=!canAbandon(o);abandon.disabled=false;abandon.textContent=o?.method==='credit_card'?'Cancelar tentativa de cartão':'Alterar valor ou forma de pagamento';}}
+    const canCancelDebt=o=>capabilities?.debt_cancel_unissued===true&&['charge','rental'].includes(o?.kind)&&o.status==='reserved';
+    const canAbandon=o=>canCancelDebt(o)||o?.kind==='wallet'&&!o.abandoned&&((capabilities?.pix_abandon_available===true&&o.method==='pix'&&o.checkout_provider==='sumup'&&['pending','uncertain','review'].includes(o.status))||(capabilities?.card_abandon_available===true&&o.method==='credit_card'&&o.checkout_provider==='infinitepay'&&['reserved','pending','uncertain','review'].includes(o.status)));
+    function showAbandon(o){if(abandon){abandon.hidden=!canAbandon(o);abandon.disabled=false;abandon.textContent=canCancelDebt(o)?'Cancelar cobrança não emitida':o?.method==='credit_card'?'Cancelar tentativa de cartão':'Alterar valor ou forma de pagamento';}}
     let cardAdapter=null,cardSelected=false,sumupSdkPromise=null;
     const loadSumUpSdk=()=>{if(root.SumUpCard?.mount)return Promise.resolve();if(!sumupSdkPromise)sumupSdkPromise=new Promise((resolve,reject)=>{const el=document.createElement('script');el.src='https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js';el.async=true;el.onload=()=>root.SumUpCard?.mount?resolve():reject(Error('SumUp indisponível.'));el.onerror=()=>reject(Error('Não foi possível carregar a SumUp.'));document.head.append(el);}).catch(e=>{sumupSdkPromise=null;throw e;});return sumupSdkPromise;};
     let capabilities=null,capToken='',generation=0,capRun=0,context=null,active=null,busy=false,timer=null,checks=0;
@@ -49,7 +50,7 @@
     }
     function clear(){capRun++;capabilities=null;capToken='';close();renderOpenList();}
     function supported(kind,method='pix'){return capToken===token()&&capabilities?.enabled===true&&Array.isArray(capabilities.methods?.[kind])&&capabilities.methods[kind].includes(method);}
-    const legacyCardSupported=kind=>kind==='wallet'&&capToken===token()&&capabilities?.enabled===true&&capabilities?.card_provider==='infinitepay'&&capabilities?.legacy_wallet_card===true;
+    const legacyCardSupported=kind=>capToken===token()&&capabilities?.enabled===true&&capabilities?.card_provider==='infinitepay'&&(kind==='wallet'?capabilities?.legacy_wallet_card===true:['charge','rental'].includes(kind)&&capabilities?.hybrid_debt_card===true&&supported(kind,'credit_card'));
     function show(kind,cents){
       generation++;resetFields();text(heading,labels[kind]||'Pagamento');text(amount,brl(cents));
       card.disabled=!legacyCardSupported(kind)&&(!(supported(kind,'credit_card')||supported(kind,'debit_card'))||(capabilities?.card_provider!=='sumup'&&(!capabilities?.card_public_key||!root.AndreaoCardPayment)));
@@ -61,11 +62,13 @@
       const caps=await load();
       if(token()!==t)return false;
       if(!caps)throw Error('Não foi possível verificar a forma de pagamento. Tente novamente.');
+      if(selection?.partial===true&&(kind!=='charge'||caps.partial_charge_payment!==true))return false;
       if(!supported(kind)&&!supported(kind,'credit_card')&&!supported(kind,'debit_card'))return false;
       const old=(caps.orders||[]).find(o=>o.kind===kind);
       if(old){await resume(old);return true;}
       if(!Number.isSafeInteger(selection?.amount_cents)||selection.amount_cents<1)throw Error('Confira o valor.');
       show(kind,selection.amount_cents);
+      if(selection.partial===true)text(heading,'Pagamento parcial de recargas');
       context={kind,selection,request_id:root.crypto.randomUUID()};
       emailBox.hidden=!caps.email_required;email.required=!!caps.email_required;submit.textContent='Gerar Pix';submit.hidden=!supported(kind);
       return true;
@@ -130,7 +133,7 @@
       if(legacyCardSupported(context.kind)){
         const g=generation,t=token();busy=true;cardSelected=true;card.disabled=true;submit.hidden=true;emailBox.hidden=true;email.required=false;text(status,'Preparando cartão de crédito...');
         try{
-          const result=await api(prefix+'/orders',{method:'POST',headers:{authorization:'Bearer '+t},body:JSON.stringify({...context.selection,kind:'wallet',method:'credit_card',request_id:context.request_id}),cache:'no-store'});
+          const result=await api(prefix+'/orders',{method:'POST',headers:{authorization:'Bearer '+t},body:JSON.stringify({...context.selection,kind:context.kind,method:'credit_card',request_id:context.request_id}),cache:'no-store'});
           if(!same(g,t))return;
           if(result.response.status===429&&result.body.error==='wallet_card_retry_limit'){cardSelected=false;card.disabled=true;submit.hidden=!supported(context.kind);text(status,result.body.message);return;}
           if(!result.response.ok||!result.body.success)throw Error(result.body.message||'Não foi possível confirmar a cobrança.');
@@ -185,14 +188,15 @@
     });
     abandon?.addEventListener('click',async()=>{
       if(busy||!dialog.open||!canAbandon(active))return;
-      if(!root.confirm(active.method==='credit_card'?'Desistir desta tentativa de cartão e escolher outra forma de pagamento? Não use o link anterior. Se já pagou, o saldo será confirmado normalmente. Isso não solicita estorno.':'Voltar para escolher outro valor ou cartão? Não pague o Pix anterior. Se você já pagou, o saldo será confirmado normalmente.'))return;
+      const debt=canCancelDebt(active);
+      if(!root.confirm(debt?'Cancelar esta reserva de pagamento? A dívida continuará em aberto.':active.method==='credit_card'?'Desistir desta tentativa de cartão e escolher outra forma de pagamento? Não use o link anterior. Se já pagou, o saldo será confirmado normalmente. Isso não solicita estorno.':'Voltar para escolher outro valor ou cartão? Não pague o Pix anterior. Se você já pagou, o saldo será confirmado normalmente.'))return;
       const g=generation,t=token(),id=active.id;busy=true;stop();abandon.disabled=true;
       try{
-        const {response,body}=await api(prefix+'/orders/'+encodeURIComponent(id)+'/abandon',{method:'POST',headers:{authorization:'Bearer '+t},cache:'no-store'});
+        const {response,body}=await api(prefix+'/orders/'+encodeURIComponent(id)+(debt?'/cancel-unissued':'/abandon'),{method:'POST',headers:{authorization:'Bearer '+t},cache:'no-store'});
         if(!same(g,t))return;
         if(!response.ok||!body.success)throw Error(body.message||'Não foi possível voltar.');
         if(body.order?.status==='paid'){display(body.order,g,t);return;}
-        if(body.order?.abandoned!==true)throw Error('Não foi possível liberar a cobrança.');
+        if(debt?body.order?.status!=='cancelled':body.order?.abandoned!==true)throw Error('Não foi possível liberar a cobrança.');
         close();await load();
       }catch(err){if(same(g,t)){text(status,err.message);schedule(g,t);}}
       finally{if(same(g,t)){busy=false;abandon.disabled=false;}}

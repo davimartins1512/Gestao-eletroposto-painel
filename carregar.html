@@ -1221,6 +1221,12 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
     <div id="pendingChargesMessage" class="hidden"></div>
     <button class="btn payment" id="pendingPaySelected" disabled type="button" onclick="payPendingCharges(false)">Pagar selecionadas</button>
     <button class="btn secondary" id="pendingPayAll" disabled type="button" onclick="payPendingCharges(true)">Pagar todas as pendências</button>
+    <div id="pendingPartialPanel" hidden style="margin-top:16px">
+      <label for="pendingPartialAmount">Pagar parte do valor selecionado (R$)</label>
+      <input id="pendingPartialAmount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0,00" autocomplete="off" />
+      <p style="font-size:13px;color:var(--muted)">O valor será abatido das recargas mais antigas selecionadas. O restante continuará em aberto.</p>
+      <button class="btn secondary" id="pendingPayPartial" disabled type="button" onclick="payPartialPendingCharges()">Pagar valor parcial</button>
+    </div>
     <button class="btn secondary" id="pendingRefresh" type="button">Atualizar pagamentos</button>
     </div>
     <button class="btn secondary" id="pendingContinueButton" type="button" onclick="continueAfterPending()">Continuar para recarga</button>
@@ -2020,7 +2026,7 @@ input{color:#172b21;background:#fff;border:1px solid #cbd8cf;border-radius:10px}
 
 <script src="project-ui.js"></script>
 <script src="customer-card-payment.js"></script>
-<script src="customer-checkout-ui.js?v=20261214-cartao-cancelar1"></script>
+<script src="customer-checkout-ui.js?v=20261214-hybrid-debt-routing2"></script>
 <script>
 'use strict';
 
@@ -2078,6 +2084,8 @@ let currentCustomer = null;
 let currentVehicles = [];
 let pendingCharges = [];
 let pendingBatches = [];
+let pendingHybridEnabled=false;
+const pendingSelectable=c=>!c.active_payment_batch_id&&(!pendingHybridEnabled||(!c.legacy_link_present&&!c.requires_review&&['pending','not_created'].includes(c.payment_status)));
 let authorizationId = null;
 let pollTimer = null;
 let sessionRefreshRunning = false;
@@ -3085,7 +3093,7 @@ async function continueAfterPending() {
 }
 
 function updatePendingSelection() {
-  const ids = [...document.querySelectorAll('#pendingChargesList input:checked')]
+  const ids = [...document.querySelectorAll('#pendingChargesList input:checked:not(:disabled)')]
     .map(input => input.value);
   const amount = pendingCharges
     .filter(charge => ids.includes(charge.id))
@@ -3094,8 +3102,14 @@ function updatePendingSelection() {
   $('pendingSelectionTotal').textContent =
     `Selecionadas: ${ids.length} carga(s) • Total: ${money(amount)}`;
   $('pendingPaySelected').disabled=!pendingSummaryLoaded||ids.length===0;
-  $('pendingPayAll').disabled=!pendingSummaryLoaded||!pendingCharges.some(c=>!c.active_payment_batch_id);
+  const selectableCount=pendingCharges.filter(pendingSelectable).length;
+  $('pendingPayAll').disabled=!pendingSummaryLoaded||selectableCount===0;
+  $('pendingPayAll').textContent=pendingHybridEnabled&&selectableCount<pendingCharges.length?'Pagar todas as disponíveis':'Pagar todas as pendências';
   $('pendingSelectionTotal').hidden=pendingCharges.length===0;
+  const partial=sharedCheckout.capabilities()?.partial_charge_payment===true;
+  $('pendingPartialPanel').hidden=!partial;
+  $('pendingPartialAmount').max=amount.toFixed(2);
+  $('pendingPayPartial').disabled=!partial||!pendingSummaryLoaded||ids.length===0;
 }
 
 let pendingReadGeneration=0;
@@ -3108,7 +3122,8 @@ async function loadPendingCharges({navigate=true}={}) {
     });
     if (!response.ok || !body.success) throw new Error(body.message || 'Não foi possível consultar as pendências.');
     if(requestedToken!==customerToken||generation!==pendingReadGeneration)return false;
-    const selected=new Set([...document.querySelectorAll('#pendingChargesList input:checked')].map(input=>input.value));
+    const selected=new Set([...document.querySelectorAll('#pendingChargesList input:checked:not(:disabled)')].map(input=>input.value));
+    pendingHybridEnabled=body.hybrid_charge_enabled===true;
     pendingCharges = body.charges || [];
     pendingSummaryLoaded=true;
     pendingBatches = body.batches || [];
@@ -3121,7 +3136,7 @@ async function loadPendingCharges({navigate=true}={}) {
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.value = charge.id;
-      checkbox.disabled = !!charge.active_payment_batch_id;
+      checkbox.disabled = !pendingSelectable(charge);
       checkbox.checked=!checkbox.disabled&&selected.has(charge.id);
       checkbox.addEventListener('change', updatePendingSelection);
       const detail = document.createElement('span');
@@ -3131,6 +3146,7 @@ async function loadPendingCharges({navigate=true}={}) {
       if (charge.active_payment_batch_id) {
         detail.textContent += ' • Em cobrança';
       }
+      if(pendingHybridEnabled&&!charge.active_payment_batch_id&&!pendingSelectable(charge))detail.textContent+=charge.requires_review?' • Em conferência':' • Cobrança anterior: solicite atualização ao atendimento';
       row.append(checkbox, detail);
       list.append(row);
     }
@@ -3139,6 +3155,9 @@ async function loadPendingCharges({navigate=true}={}) {
         setMessage($('pendingChargesMessage'), 'warning',
           'Um pagamento precisa de conferência. Procure o atendimento antes de pagar novamente.');
         continue;
+      }
+      if(pendingHybridEnabled&&batch.provider==='infinitepay'&&batch.checkout_url){
+        const note=document.createElement('p');note.className='muted';note.textContent='Cobrança antiga de '+money(Number(batch.amount_cents)/100)+' — solicite ao atendimento a migração para Pix ou cartão. Não pague duas vezes.';list.append(note);continue;
       }
       if (!batch.checkout_url || batch.status !== 'pending') continue;
       const link = document.createElement('a');
@@ -3150,8 +3169,10 @@ async function loadPendingCharges({navigate=true}={}) {
       link.textContent = `Abrir cobrança já criada • ${money(Number(batch.amount_cents)/100)}`;
       list.append(link);
     }
+    if(pendingHybridEnabled&&pendingCharges.some(c=>!pendingSelectable(c)&&!c.active_payment_batch_id)&&!pendingBatches.some(b=>b.status==='needs_review'))setMessage($('pendingChargesMessage'),'warning','Algumas recargas possuem cobranças anteriores ou precisam de conferência. O atendimento deve liberar essas pendências antes de gerar um novo pagamento.');
     if(!pendingCharges.length&&!pendingBatches.length)setMessage($('pendingChargesMessage'),'success','Nenhuma recarga pendente.');
     updatePendingSelection();
+    void sharedCheckout.load().then(()=>{if(requestedToken===customerToken&&generation===pendingReadGeneration)updatePendingSelection();});
     renderAccountSummary();
     if(!navigate||currentScreenName==='account')return true;
     if (pendingCharges.length) {
@@ -3169,16 +3190,27 @@ async function loadPendingCharges({navigate=true}={}) {
   }
 }
 
+async function payPartialPendingCharges(){
+  if(!pendingSummaryLoaded||sharedCheckout.capabilities()?.partial_charge_payment!==true)return;
+  const ids=[...document.querySelectorAll('#pendingChargesList input:checked:not(:disabled)')].map(input=>input.value);
+  const total=pendingCharges.filter(c=>ids.includes(c.id)).reduce((sum,c)=>sum+Math.max(0,Math.round((Number(c.total_amount)-Number(c.amount_paid||0))*100)),0);
+  const field=$('pendingPartialAmount'),value=Number(field.value),cents=Math.round(value*100);
+  if(!ids.length||!field.reportValidity()||!Number.isSafeInteger(cents)||cents<1||cents>=total)return setMessage($('pendingChargesMessage'),'warning','Informe um valor positivo menor que o total selecionado. Para quitar tudo, use Pagar selecionadas.');
+  try{
+    if(!await sharedCheckout.open('charge',{session_ids:ids,amount_cents:cents,partial:true}))throw Error('Pagamento parcial indisponível. Nenhuma cobrança foi gerada.');
+  }catch(err){setMessage($('pendingChargesMessage'),'error',err.message||'Não foi possível abrir o pagamento parcial.');}
+}
 async function payPendingCharges(all) {
   if(!pendingSummaryLoaded)return setMessage($('pendingChargesMessage'),'warning','Atualize as pendências antes de pagar.');
-  const ids = all ? pendingCharges.filter(charge => !charge.active_payment_batch_id).map(charge => charge.id)
-    : [...document.querySelectorAll('#pendingChargesList input:checked')].map(input => input.value);
+  const ids = all ? pendingCharges.filter(pendingSelectable).map(charge => charge.id)
+    : [...document.querySelectorAll('#pendingChargesList input:checked:not(:disabled)')].map(input => input.value);
   if (!ids.length) {
     return setMessage($('pendingChargesMessage'), 'warning', 'Selecione pelo menos uma recarga.');
   }
   try {
     const total=Math.round(pendingCharges.filter(c=>ids.includes(c.id)).reduce((sum,c)=>sum+Math.max(0,Number(c.total_amount)-Number(c.amount_paid||0)),0)*100);
     if(await sharedCheckout.open('charge',{session_ids:ids,amount_cents:total}))return;
+    if(pendingHybridEnabled)throw Error('Pix e cartão temporariamente indisponíveis. Nenhuma cobrança foi gerada. Atualize a página.');
   }catch(err){return setMessage($('pendingChargesMessage'),'error',err.message||'Tente novamente.');}
   const checkoutWindow = window.open('', '_blank');
   try {
@@ -5141,7 +5173,7 @@ if (stopButton) {
         '#8dffc0';
 
   } else if (
-    session.checkout_url
+    session.checkout_url || (customerToken&&Number(session.total_amount||0)>Number(session.amount_paid||0))
   ) {
 
     $('paymentStatus')
@@ -5155,9 +5187,9 @@ if (stopButton) {
 
     $('paymentButton')
       .onclick =
-        () => {
-          window.location.href =
-            session.checkout_url;
+        async () => {
+          if(customerToken){showScreen('pending');await loadPendingCharges({navigate:false});return;}
+          if(session.checkout_url)window.location.href=session.checkout_url;
         };
 
   } else if (
@@ -5377,6 +5409,7 @@ function forgetCustomerAccount() {
   $('pendingChargesList').replaceChildren();clearMessage($('pendingChargesMessage'));
   pendingSummaryLoaded=false;rentalSummaryTotal=null;accountView='overview';$('accountWalletHistory').textContent='Consultando extrato…';
   pendingBatches = [];
+  pendingHybridEnabled=false;
   currentWallet = null;
   currentWalletTopupId = null;
   authorizationId = null;
