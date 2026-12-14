@@ -114,7 +114,7 @@
     card.addEventListener('click',async()=>{
       if(busy||active||!context?.request_id||cardSelected||!dialog.open||card.disabled)return;
       if(legacyCardSupported(context.kind)){
-        const g=generation,t=token();busy=true;card.disabled=true;submit.hidden=true;text(status,'Preparando cartão de crédito...');
+        const g=generation,t=token();busy=true;cardSelected=true;card.disabled=true;submit.hidden=true;emailBox.hidden=true;email.required=false;text(status,'Preparando cartão de crédito...');
         try{
           const result=await api('/api/public/wallet/topup',{method:'POST',headers:{authorization:'Bearer '+t},body:JSON.stringify({amount:context.selection.amount_cents/100}),cache:'no-store'});
           if(!same(g,t))return;
