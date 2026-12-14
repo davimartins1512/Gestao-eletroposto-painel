@@ -33,7 +33,7 @@ export function reconcileConnectivityIncidents({assessment,previous=[]}){
  const open=new Map(previous.map(i=>[i.code,i]));
  const simCodes=new Set(['vehicle_sim_absent_reported','default_sim_absent_unverified','sim_unavailable','sim_visibility_unverified']);
  // Do not clear an open SIM incident just because the car disappeared or SIM state is unknown.
- for(const [code,i] of open)if(simCodes.has(code)&&(assessment.connection!=='online'||['unknown','unsupported'].includes(assessment.sim))&&!current.has(code))current.set(code,i);
+ for(const [code,i] of open)if(simCodes.has(code)&&(assessment.connection!=='online'||['unknown','unsupported'].includes(assessment.sim)||code==='vehicle_sim_absent_reported'&&assessment.simScope!=='validated_vehicle_slot')&&!current.has(code))current.set(code,i);
  const opened=[...current.values()].filter(i=>!open.has(i.code)||open.get(i.code).severity!==i.severity);
  const resolved=[...open.values()].filter(i=>!current.has(i.code));
  return {open:[...current.values()],opened,resolved,physicalAction:null};
