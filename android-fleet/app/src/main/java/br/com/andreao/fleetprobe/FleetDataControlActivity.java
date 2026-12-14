@@ -219,7 +219,8 @@ public final class FleetDataControlActivity extends Activity {
     status.setText("Lendo apenas os indicadores de rede do Android...");
     new Thread(()->{
       FleetNetworkStatus.Status snapshot=FleetNetworkStatus.read(getApplicationContext());
-      runOnUiThread(()->status.setText(snapshot.describe()));
+      String sim=FleetSimStatus.describe(getApplicationContext());
+      runOnUiThread(()->status.setText(sim+"\n\n"+snapshot.describe()));
     },"fleet-data-readonly").start();
   }
   @Override protected void onResume(){
