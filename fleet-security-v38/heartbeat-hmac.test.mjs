@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {createHmacVerifier} from './heartbeat-hmac.mjs';
+const key=Buffer.alloc(32,42),device={id:'dev',revision:1},raw='{"v":1}';
+const sign=(k,b)=>createHmac('sha256',k).update('andreao-fleet:heartbeat:v1\n','utf8').update(b,'utf8').digest('hex');
+const verify=createHmacVerifier({getKey:async(id,revision)=>id==='dev'&&revision===1?key:null});
+test('valid signature',async()=>assert.equal(await verify({device,raw,signature:sign(key,raw)}),true));
+test('tampered body',async()=>assert.equal(await verify({device,raw:raw+' ',signature:sign(key,raw)}),false));
+test('wrong key',async()=>assert.equal(await verify({device,raw,signature:sign(Buffer.alloc(32,43),raw)}),false));
+test('unknown device or revision',async()=>{for(const d of [{id:'other',revision:1},{id:'dev',revision:2}])assert.equal(await verify({device:d,raw,signature:sign(key,raw)}),false)});
+test('malformed signature',async()=>assert.equal(await verify({device,raw,signature:'a'}),false));
