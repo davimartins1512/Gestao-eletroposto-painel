@@ -27,3 +27,10 @@ Carllog is a secondary connectivity candidate only, not a solution for the prima
 
 ## Yuan 2023 — digital key investigation
 Owner reports official BYD app offers digital key management but no physical key management option. No key revoked or vehicle configuration changed. Digital key revocation is not a demonstrated means of preventing driving with a valid physical key; do not present it as fleet immobilization. Primary requirement remains unresolved. Without documented authorized stationary drive-inhibit capability, the software-only/no-hardware constraint is a feasibility blocker, not an implementation backlog that can be marked complete.
+
+## Additional public product evidence — 2026-12-14
+- SmartGPS general platform https://www.smartgps.com.br/ advertises fleet immobilization, but its specific BYD APK documentation https://byd.smartgps.com.br/ describes read-only sensor/camera integration and payment reminders, not physical drive inhibition. Lists Dolphin Mini, Yuan Plus and 13.1.32 prefix; vendor claims are not OEM certification or proof of safe actuator access. No installation, account or subscription.
+- Independent BYD Connect https://bydconnect.com/features/byd-in-car-app explicitly describes in-car app as read-only, no start or other control. Its phone controls listed at https://bydconnect.com/compatibility do not establish stationary drive inhibit.
+- Geotab/BYD Trucks Europe https://www.geotab.com/uk/press-release/geotab-and-byd-integration/ concerns truck telematics with installed hardware, not a software-only passenger-car immobilizer.
+- BYD Brazil https://bydbrasil.com.br/nova-versao-do-aplicativo-byd-facilita-cadastro-de-veiculos-e-permite-maior-interacao-dos-usuarios/ documents consumer remote functions, not an integrator drive-inhibit interface.
+Decision: no additional generic diagnostic APK, no speculative actuator calls, no purchase or production changes. Required evidence remains an OEM-authorized interface for the exact passenger-car model and market, including safe stationary operation and recovery. If none is available, software-only immobilization is blocked; do not market it as implemented.
