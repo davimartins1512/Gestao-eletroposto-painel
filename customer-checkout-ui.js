@@ -49,7 +49,7 @@
     }
     function clear(){capRun++;capabilities=null;capToken='';close();renderOpenList();}
     function supported(kind,method='pix'){return capToken===token()&&capabilities?.enabled===true&&Array.isArray(capabilities.methods?.[kind])&&capabilities.methods[kind].includes(method);}
-    const legacyCardSupported=kind=>kind==='wallet'&&capToken===token()&&capabilities?.enabled===true&&capabilities?.card_provider==='infinitepay'&&capabilities?.legacy_wallet_card===true;
+    const legacyCardSupported=kind=>capToken===token()&&capabilities?.enabled===true&&capabilities?.card_provider==='infinitepay'&&(kind==='wallet'?capabilities?.legacy_wallet_card===true:['charge','rental'].includes(kind)&&capabilities?.hybrid_debt_card===true&&supported(kind,'credit_card'));
     function show(kind,cents){
       generation++;resetFields();text(heading,labels[kind]||'Pagamento');text(amount,brl(cents));
       card.disabled=!legacyCardSupported(kind)&&(!(supported(kind,'credit_card')||supported(kind,'debit_card'))||(capabilities?.card_provider!=='sumup'&&(!capabilities?.card_public_key||!root.AndreaoCardPayment)));
@@ -130,7 +130,7 @@
       if(legacyCardSupported(context.kind)){
         const g=generation,t=token();busy=true;cardSelected=true;card.disabled=true;submit.hidden=true;emailBox.hidden=true;email.required=false;text(status,'Preparando cartão de crédito...');
         try{
-          const result=await api(prefix+'/orders',{method:'POST',headers:{authorization:'Bearer '+t},body:JSON.stringify({...context.selection,kind:'wallet',method:'credit_card',request_id:context.request_id}),cache:'no-store'});
+          const result=await api(prefix+'/orders',{method:'POST',headers:{authorization:'Bearer '+t},body:JSON.stringify({...context.selection,kind:context.kind,method:'credit_card',request_id:context.request_id}),cache:'no-store'});
           if(!same(g,t))return;
           if(result.response.status===429&&result.body.error==='wallet_card_retry_limit'){cardSelected=false;card.disabled=true;submit.hidden=!supported(context.kind);text(status,result.body.message);return;}
           if(!result.response.ok||!result.body.success)throw Error(result.body.message||'Não foi possível confirmar a cobrança.');
