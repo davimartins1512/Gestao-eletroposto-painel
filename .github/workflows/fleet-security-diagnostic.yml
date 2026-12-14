@@ -1,0 +1,47 @@
+name: Fleet Yuan read-only diagnostic
+on:
+  push:
+    branches: [feature/andreao-fleet-security-v38-20261214]
+    paths:
+      - '.github/workflows/fleet-security-diagnostic.yml'
+      - 'fleet-security-v38/android-diagnostic/**'
+permissions:
+  contents: write
+concurrency:
+  group: fleet-security-diagnostic
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compile independent diagnostic APK
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          gradle -p fleet-security-v38/android-diagnostic --no-daemon :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fleet-Yuan-Diagnostic-v1
+          path: fleet-security-v38/android-diagnostic/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+      - name: Publish direct APK only to isolated branch
+        run: |
+          set -eu
+          mkdir -p apk-downloads
+          cp fleet-security-v38/android-diagnostic/app/build/outputs/apk/debug/app-debug.apk apk-downloads/ANDREAO_Fleet_Seguranca_Diagnostico_v1.apk
+          sha256sum apk-downloads/ANDREAO_Fleet_Seguranca_Diagnostico_v1.apk
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add apk-downloads/ANDREAO_Fleet_Seguranca_Diagnostico_v1.apk
+          if ! git diff --cached --quiet; then
+            git commit -m 'build: publish read-only diagnostic APK [skip ci]'
+            git push origin HEAD:refs/heads/feature/andreao-fleet-security-v38-20261214
+          fi
