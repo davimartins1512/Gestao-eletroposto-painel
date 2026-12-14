@@ -20,3 +20,6 @@ Uma foto do menu original de senha de condução do Yuan e seu texto de ajuda, s
 - https://www.byd.com/br/manual-proprietario (manual Dolphin Mini, seção 2-18)
 
 Nenhuma alteração de APK, firmware, produção ou custo. Nenhuma capacidade de bloqueio remoto comprovada.
+
+## Evidência de campo — Yuan Plus, 14/12 às 18:39
+Foto do menu original mostra a função Senha para dirigir ativada. O texto informa que a senha de condução é a mesma senha de operação definida no aplicativo BYD e que é solicitada no contexto de desbloqueio com chave física. A FAQ oficial BYD Europa (https://www.byd.com/eu/ownership/app-community) confirma que a senha de operação também autoriza funções remotas. Não comprova armazenamento, protocolo de sincronização, API de terceiros, ativação remota do recurso ou suporte no Mini. Não usar a senha de operação como credencial de locatários nem armazená-la no Fleet. Próxima verificação: observar somente menus de configurações e autorizações no app oficial, sem coletar credenciais ou realizar alterações. Solicitar documentação de autorização delegada por veículo, segregada da credencial de proprietário, e atualização homologada específica para Dolphin Mini. Nenhuma alteração de APK ou veículo.
