@@ -8,6 +8,9 @@
     const get=id=>document.getElementById(id);
     const dialog=get('sharedCheckoutDialog'),form=get('sharedCheckoutForm'),status=get('sharedCheckoutStatus'),qr=get('sharedCheckoutQr'),copy=get('sharedCheckoutCopy'),code=get('sharedCheckoutCode'),refresh=get('sharedCheckoutRefresh'),submit=get('sharedCheckoutSubmit'),email=get('sharedCheckoutEmail'),emailBox=get('sharedCheckoutEmailBox'),amount=get('sharedCheckoutAmount'),heading=get('sharedCheckoutHeading'),openList=get('sharedCheckoutOpenList'),card=get('sharedCheckoutCard');
     const cardContainer=get('sharedCheckoutCardContainer'),challenge=get('sharedCheckoutChallenge');
+    const abandon=get('sharedCheckoutAbandon');
+    const canAbandon=o=>capabilities?.pix_abandon_available===true&&o?.kind==='wallet'&&o?.method==='pix'&&o?.checkout_provider==='sumup'&&['pending','uncertain','review'].includes(o.status)&&!o.abandoned;
+    function showAbandon(o){if(abandon){abandon.hidden=!canAbandon(o);abandon.disabled=false;}}
     let cardAdapter=null,cardSelected=false,sumupSdkPromise=null;
     const loadSumUpSdk=()=>{if(root.SumUpCard?.mount)return Promise.resolve();if(!sumupSdkPromise)sumupSdkPromise=new Promise((resolve,reject)=>{const el=document.createElement('script');el.src='https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js';el.async=true;el.onload=()=>root.SumUpCard?.mount?resolve():reject(Error('SumUp indisponível.'));el.onerror=()=>reject(Error('Não foi possível carregar a SumUp.'));document.head.append(el);}).catch(e=>{sumupSdkPromise=null;throw e;});return sumupSdkPromise;};
     let capabilities=null,capToken='',generation=0,capRun=0,context=null,active=null,busy=false,timer=null,checks=0;
@@ -16,7 +19,7 @@
     const text=(el,s)=>{el.textContent=s;};
     function clearCard(){cardSelected=false;cardContainer.hidden=true;challenge.hidden=true;challenge.removeAttribute('src');if(cardAdapter){try{void Promise.resolve(cardAdapter.unmount()).catch(()=>{});}catch{}cardAdapter=null;}}
     function resetFields(){
-      clearCard();card.hidden=false;
+      clearCard();card.hidden=false;if(abandon)abandon.hidden=true;
       stop();active=null;busy=false;checks=0;email.value='';code.value='';qr.removeAttribute('src');qr.hidden=true;copy.hidden=true;code.hidden=true;refresh.hidden=true;submit.disabled=false;submit.hidden=false;emailBox.hidden=true;email.required=false;status.textContent='';
     }
     function close(){generation++;context=null;resetFields();if(dialog.open)dialog.close();}
@@ -70,7 +73,7 @@
     async function resume(order){
       if(!validOrderId(order.id)||!labels[order.kind]||!token())return;
       show(order.kind,order.amount_cents);active=order;context={kind:order.kind,selection:{amount_cents:order.amount_cents}};
-      submit.hidden=true;card.hidden=true;refresh.hidden=false;
+      submit.hidden=true;card.hidden=true;refresh.hidden=false;showAbandon(order);
       if(order.status==='review'){text(status,'Pagamento em conferência. Procure o atendimento antes de pagar novamente.');refresh.hidden=true;return;}
       await recover();
     }
@@ -78,9 +81,10 @@
     function display(order,g,t){
       if(!same(g,t)||!order||!validOrderId(order.id)||!Number.isSafeInteger(order.amount_cents)||order.amount_cents<1)throw Error('Resposta de pagamento inválida.');
       clearCard();card.hidden=true;
-      active=order;emailBox.hidden=true;email.required=false;email.value='';submit.hidden=true;refresh.hidden=false;text(amount,brl(order.amount_cents));
+      active=order;showAbandon(order);emailBox.hidden=true;email.required=false;email.value='';submit.hidden=true;refresh.hidden=false;text(amount,brl(order.amount_cents));
       qr.hidden=true;qr.removeAttribute('src');code.hidden=true;code.value='';copy.hidden=true;
       if(order.status==='paid'){stop();refresh.hidden=true;text(status,'Pagamento confirmado!');void Promise.resolve(onPaid?.(order)).catch(()=>{});void load();return;}
+      if(order.abandoned){close();void load();return;}
       if(['review','cancelled'].includes(order.status)){stop();refresh.hidden=true;text(status,order.status==='review'?'Pagamento em conferência. Não pague novamente.':'Cobrança cancelada.');void load();return;}
       if(order.status==='pending'&&order.checkout_provider==='infinitepay'&&order.method==='credit_card'&&typeof order.checkout_url==='string'){
         const u=new URL(order.checkout_url);
@@ -177,6 +181,20 @@
       }catch(err){
         if(same(g,t)){text(status,err.message+' Consulte os pagamentos em andamento antes de tentar novamente.');submit.hidden=true;card.hidden=true;void load();}
       }finally{if(same(g,t)){busy=false;submit.disabled=false;}}
+    });
+    abandon?.addEventListener('click',async()=>{
+      if(busy||!dialog.open||!canAbandon(active))return;
+      if(!root.confirm('Voltar para escolher outro valor ou cartão? Não pague o Pix anterior. Se você já pagou, o saldo será confirmado normalmente.'))return;
+      const g=generation,t=token(),id=active.id;busy=true;stop();abandon.disabled=true;
+      try{
+        const {response,body}=await api(prefix+'/orders/'+encodeURIComponent(id)+'/abandon',{method:'POST',headers:{authorization:'Bearer '+t},cache:'no-store'});
+        if(!same(g,t))return;
+        if(!response.ok||!body.success)throw Error(body.message||'Não foi possível voltar.');
+        if(body.order?.status==='paid'){display(body.order,g,t);return;}
+        if(body.order?.abandoned!==true)throw Error('Não foi possível liberar a cobrança.');
+        close();await load();
+      }catch(err){if(same(g,t)){text(status,err.message);schedule(g,t);}}
+      finally{if(same(g,t)){busy=false;abandon.disabled=false;}}
     });
     refresh.addEventListener('click',()=>{checks=0;void recover();});
     copy.addEventListener('click',async()=>{
