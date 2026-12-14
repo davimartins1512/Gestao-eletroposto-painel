@@ -9,16 +9,16 @@ function fixture({old=false,checkoutUrl='https://checkout.infinitepay.io/test'}=
  const document={getElementById(id){if(!elements.has(id))elements.set(id,el());return elements.get(id)},createElement:el};
  const root={crypto:{randomUUID:()=>'22222222-2222-2222-2222-222222222222'},location:{assign:u=>redirects.push(u)}};
  const order={id:'33333333-3333-3333-3333-333333333333',kind:'wallet',method:'pix',amount_cents:500,status:'review'};
- const api=async(path,options)=>{calls.push({path,body:options.body?JSON.parse(options.body):null});return {response:{ok:true},body:path.endsWith('capabilities')?{success:true,enabled:true,methods:{wallet:['pix']},card_provider:'infinitepay',legacy_wallet_card:true,email_required:false,orders:old?[order]:[]}:path.endsWith('/topup')?{success:true,topup:{checkout_url:checkoutUrl}}:{success:true,order:{...order,status:'paid'}}}};
- runInNewContext(source,{globalThis:root,document,URL,Intl,clearTimeout,setTimeout});
+ const api=async(path,options)=>{calls.push({path,body:options.body?JSON.parse(options.body):null});return {response:{ok:true},body:path.endsWith('capabilities')?{success:true,enabled:true,methods:{wallet:['pix','credit_card']},card_provider:'infinitepay',legacy_wallet_card:true,email_required:false,orders:old?[order]:[]}:options.body&&JSON.parse(options.body).method==='credit_card'?{success:true,order:{...order,method:'credit_card',checkout_provider:'infinitepay',status:'pending',checkout_url:checkoutUrl}}:{success:true,order:{...order,status:'paid'}}}};
+ runInNewContext(source,{globalThis:root,document,URL,Intl,clearTimeout:()=>{},setTimeout:()=>1});
  const ui=root.AndreaoCheckout.init({api,token:()=>'test',onPaid:()=>{}});
  return {ui,calls,redirects,card:document.getElementById('sharedCheckoutCard'),form:document.getElementById('sharedCheckoutForm')};
 }
-test('card uses legacy InfinitePay route and prevents simultaneous Pix',async()=>{
+test('card uses shared order and redirects to InfinitePay, preventing simultaneous Pix',async()=>{
  const h=fixture();await h.ui.open('wallet',{amount_cents:500});await h.card.handlers.click();await h.form.handlers.submit({preventDefault(){}});
- assert.ok(h.calls.some(c=>c.path==='/api/public/wallet/topup'&&c.body.amount===5));
+ assert.ok(h.calls.some(c=>c.path.endsWith('/orders')&&c.body.method==='credit_card'&&c.body.amount_cents===500));
  assert.deepEqual(h.redirects,['https://checkout.infinitepay.io/test']);
- assert.ok(!h.calls.some(c=>c.path.endsWith('/orders')));
+ assert.equal(h.calls.filter(c=>c.path.endsWith('/orders')).length,1);
 });
 test('Pix uses SumUp order route',async()=>{
  const h=fixture();await h.ui.open('wallet',{amount_cents:500});await h.form.handlers.submit({preventDefault(){}});
