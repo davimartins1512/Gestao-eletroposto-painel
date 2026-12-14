@@ -24,7 +24,7 @@ export function assessConnectivity({vehicle,sample,now,settings=defaults}={}){
  if(fresh&&sim==='absent')issues.push({code:simScope==='validated_vehicle_slot'?'vehicle_sim_absent_reported':'default_sim_absent_unverified',severity:'urgent'});
  if(fresh&&['locked','error','not_ready'].includes(sim))issues.push({code:'sim_unavailable',severity:'urgent'});
  if(fresh&&['unknown','unsupported'].includes(sim))issues.push({code:'sim_visibility_unverified',severity:'warning'});
- // Yuan real-world evidence: Android VALIDATED can be false while browsing works.
+ // Android validation is diagnostic; only fresh authenticated ingress proves server contact.
  // Fresh authenticated ingress proves server contact, not general Internet availability.
  const androidNetworkDiagnostic=!fresh?'unknown':transport==='none'?'no_route_reported':internet===false?'not_validated':internet===true?'validated':'unknown';
  // A previously reported SIM incident remains open during silence; absence is never inferred from silence.
