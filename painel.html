@@ -59,6 +59,7 @@
 <button class="nav-btn" data-tab="daily" type="button"><span data-admin-icon="calendar" aria-hidden="true"></span><span>Diárias</span></button>
 <div class="nav-group-label">SISTEMA</div>
 <button class="nav-btn" data-tab="data" type="button"><span data-admin-icon="settings" aria-hidden="true"></span><span>Dados e backup</span></button>
+<button class="nav-btn" id="securityBtn" type="button"><span data-admin-icon="lock" aria-hidden="true"></span><span>Segurança da conta</span></button>
 </nav>
     <div class="sidebar-footer"><div class="staff-avatar">A</div><div><strong>Administrador</strong><small>Painel de gestão</small></div></div>
   </aside>
@@ -251,6 +252,7 @@
 <script src="admin-inbox.js"></script>
 <script src="admin-bulk-payments.js?v=20261214-transition1"></script>
 <script src="admin-rentals.js"></script>
+<script src="admin-security.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),isoToday=()=>AndreaoUI.operationalDay(),nowIso=()=>new Date().toISOString(),num=v=>Math.round((Number(v)||0)*100)/100;
@@ -338,6 +340,48 @@ function goTab(id){document.querySelectorAll('.tab').forEach(x=>x.classList.togg
 document.querySelectorAll('.nav-btn[data-tab]').forEach(b=>b.addEventListener('click',()=>goTab(b.dataset.tab)));menuBtn.addEventListener('click',()=>sidebar.classList.toggle('open'));
 loginForm.addEventListener('submit',async e=>{e.preventDefault();loginError.textContent='';const {data,error}=await supa.auth.signInWithPassword({email:loginEmail.value.trim(),password:loginPass.value});if(error)return loginError.textContent=error.message;currentUser=data.user;login.classList.add('hidden');shell.style.display='block';await loadAll()});
 logoutBtn.addEventListener('click',async()=>{await supa.auth.signOut();location.reload()});
+$('securityBtn').addEventListener('click',async()=>{
+  if(!currentUser)return;
+  sidebar.classList.remove('open');
+  let factors;
+  try {
+    const result=await supa.auth.mfa.listFactors();
+    if(result.error)throw result.error;
+    factors=AndreaoSecurity.verifiedTotp(result.data);
+  } catch { alert('Não foi possível verificar os métodos de segurança. Tente novamente.'); return; }
+  showModal('Segurança da conta',`
+    <p>Troque sua senha de acesso administrativo. Depois da alteração, entre novamente com a nova senha. As sessões de outros dispositivos serão encerradas quando possível.</p>
+    <form id="securityPasswordForm" autocomplete="off">
+      <div class="form-grid">
+        <div class="full"><label for="securityCurrent">Senha atual</label><input required type="password" id="securityCurrent" autocomplete="current-password"></div>
+        <div class="full"><label for="securityNext">Nova senha (mínimo 12 caracteres)</label><input required type="password" id="securityNext" autocomplete="new-password" minlength="12"></div>
+        <div class="full"><label for="securityConfirm">Confirme a nova senha</label><input required type="password" id="securityConfirm" autocomplete="new-password" minlength="12"></div>
+        ${factors.length ? `<div class="full"><label for="securityFactor">Autenticador</label><select id="securityFactor">${factors.map((f,i)=>`<option value="${esc(f.id)}">${esc(f.friendly_name||'Autenticador '+(i+1))}</option>`).join('')}</select><label for="securityCode">Código de seis dígitos</label><input id="securityCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>` : ''}
+      </div>
+      <div id="securityStatus" class="err" role="status" aria-live="polite"></div>
+      <button class="btn" id="securitySubmit" type="submit">Trocar senha</button>
+    </form>`);
+  const form=$('securityPasswordForm'),status=$('securityStatus'),button=$('securitySubmit');
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(button.disabled)return;
+    button.disabled=true;status.textContent='Verificando sua identidade…';
+    const inputs=[$('securityCurrent'),$('securityNext'),$('securityConfirm')],secondFactor=$('securityCode');
+    try {
+      const result=await AndreaoSecurity.changePassword({
+        auth:supa.auth,
+        createIsolatedClient:()=>window.supabase.createClient(APP_CONFIG.supabaseUrl,APP_CONFIG.supabaseKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'andreao-password-change-'+crypto.randomUUID()}}),
+        currentPassword:inputs[0].value,newPassword:inputs[1].value,confirmPassword:inputs[2].value,
+        factorId:$('securityFactor')?.value,code:secondFactor?.value
+      });
+      status.textContent=result.revoked?'Senha alterada. Entre novamente.':'Senha alterada, mas não foi possível confirmar o encerramento das demais sessões.';
+      alert(status.textContent);
+      try { await supa.auth.signOut({scope:'local'}); } finally { location.reload(); }
+    } catch(error){status.textContent=error.message||'Não foi possível alterar a senha.';}
+    finally { for(const input of inputs)input.value='';if(secondFactor)secondFactor.value='';button.disabled=false; }
+  });
+});
+
 async function bootstrap(){if(!configured)return;const {data}=await supa.auth.getSession();if(data.session){currentUser=data.session.user;login.classList.add('hidden');shell.style.display='block';await loadAll()}}
 function openDriverModal(id=null){const d=id?db.drivers.find(x=>x.id===id):null;showModal(d?'Editar motorista':'Novo motorista',`<div class="form-grid"><div><label>Motorista *</label><input id="mName" value="${esc(d?.name||'')}"></div><div><label>WhatsApp</label><input id="mPhone" value="${esc(d?.phone||'')}"></div><div><label>Carro</label><input id="mCar" value="${esc(d?.car||'')}"></div><div><label>Placa *</label><input id="mPlate" value="${esc(d?.plate||'')}"></div><div><label>Diária *</label><input id="mDaily" type="number" step=".01" value="${d?.daily_value??''}"></div><div><label>Início *</label><input id="mStart" type="date" value="${d?.start_date||isoToday()}"></div><div><label>Encerramento</label><input id="mEnd" type="date" value="${d?.end_date||''}"></div><div><label>Status</label><select id="mActive"><option value="1" ${d?.active!==false?'selected':''}>Ativo</option><option value="0" ${d?.active===false?'selected':''}>Pausado</option></select></div><div class="full"><label>Observações</label><textarea id="mNotes">${esc(d?.notes||'')}</textarea></div></div><div style="height:14px"></div><button class="btn" onclick="saveDriver('${id||''}')">${d?'Salvar':'Cadastrar'}</button>`) }
 async function saveDriver(id){try{const row={user_id:currentUser.id,name:mName.value.trim(),phone:mPhone.value.trim(),car:mCar.value.trim(),plate:normalizePlate(mPlate.value),daily_value:num(mDaily.value),start_date:mStart.value,end_date:mEnd.value||null,active:mActive.value==='1',notes:mNotes.value.trim()};if(!row.name||!row.plate||row.daily_value<=0||!row.start_date)return alert('Preencha os campos obrigatórios.');id?await upd('drivers',id,row):await ins('drivers',row);closeModal();await loadAll()}catch(e){alert(e.message)}}
