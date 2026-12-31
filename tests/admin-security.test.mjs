@@ -68,3 +68,10 @@ test('panel integration includes the security form and nonpersistent client',()=
   assert.match(html,/persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:/);
   assert.match(read('sw.js'),/\.\/admin-security\.js/);
 });
+test('business ownership comes from authenticated backend context, not the operator ID',()=>{
+ const html=read('painel.html');
+ assert.match(html,/context.actor_id!==session.user.id/);
+ assert.match(html,/currentOperationalOwner=context.owner_id/);
+ assert.doesNotMatch(html,/user_id:currentUser\.id/);
+ assert.match(html,/user_id:currentOperationalOwner/);
+});
